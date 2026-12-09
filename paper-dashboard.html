@@ -29,6 +29,7 @@
   .badge{padding:7px 13px;border:1px solid #315349;border-radius:30px;background:#112822;font-size:13px}
   .badge.warn{border-color:#5c4631;background:#272014}
   .grid,.split,.market-grid{display:grid;gap:16px}
+  .split[hidden]{display:none}
   .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   article,section{min-width:0;background:linear-gradient(145deg,#121f2e,#0d1521);border:1px solid var(--border);border-radius:17px;padding:20px}
   article p{margin-top:7px;font-size:clamp(17px,2vw,24px);font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -134,6 +135,22 @@
   <p class="muted">A cada vela fechada, o modelo estima se uma compra simulada teria ganho líquido após quatro velas. Depois que a hora passa, ele compara a previsão com o resultado e atualiza a memória de pesquisa.</p>
   <p class="headline accent" id="candleTrainingResult">—</p>
   <p id="candleTrainingMeta" class="muted"></p>
+  <div class="split" id="forecastDetail" hidden>
+    <div>
+      <h3>Previsões aguardando avaliação</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Avaliação prevista</th><th>Previsão</th><th>Origem</th></tr></thead><tbody id="forecastQueue"></tbody>
+      </table></div>
+      <p id="forecastNext" class="muted"></p>
+    </div>
+    <div>
+      <h3>Últimas avaliações ao vivo</h3>
+      <p id="forecastEmpty" class="muted">Aguardando os primeiros resultados registrados nesta versão.</p>
+      <div class="table-wrap" id="forecastResults" hidden><table>
+        <thead><tr><th>Fechamento</th><th>Previsão</th><th>Resultado líquido</th><th>Acerto</th></tr></thead><tbody id="forecastHistory"></tbody>
+      </table></div>
+    </div>
+  </div>
   <div class="panel-head"><h2>Treino contínuo</h2><small>64 velas de treino + 32 de teste por rodada</small></div>
   <p id="researchStatus" class="muted">Aguardando a primeira rodada.</p>
   <div class="table-wrap">
@@ -149,6 +166,12 @@
   const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
   const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
   const fmt = (time) => time ? date.format(time) : '—';
+  const pct = (value) => value.toLocaleString('pt-BR', { style: 'percent', maximumFractionDigits: 2 });
+  function tableRow(values) {
+    const row = document.createElement('tr');
+    for (const value of values) row.insertCell().textContent = value;
+    return row;
+  }
   function renderTraining(training) {
     if (!training) return;
     byId('historyCount').textContent = training.trainedTrades + ' operações de treino';
@@ -214,10 +237,29 @@
     byId('candleTrainingHeadline').textContent = count + ' amostras aprendidas · ' +
       training.pending + ' previsões aguardando resultado';
     byId('candleTrainingResult').textContent = training.live + ' previsões avaliadas ao vivo';
-    const score = training.live ? ' · Acerto: ' + training.correct + '/' + training.live +
-      ' · Referência «sem ganho»: ' + training.noGainCorrect + '/' + training.live : '';
+    const score = training.live ? ' · Modelo: ' + pct(training.correct / training.live) + ' (' + training.correct + '/' + training.live +
+      ') · Referência «sem ganho»: ' + pct(training.noGainCorrect / training.live) + ' (' + training.noGainCorrect + '/' + training.live + ')' : '';
     byId('candleTrainingMeta').textContent = training.historical + ' amostras do histórico' + score +
-      ' · Última atualização do modelo: ' + fmt(training.lastResolved) + ' · As amostras não contam como ordens.';
+      ' · Última atualização: ' + fmt(training.lastResolved) +
+      ' · Avaliações sem dados: ' + (training.missing || 0) + ' · As amostras não contam como ordens.';
+    const queue = training.scheduled || [];
+    const history = training.recentLive || [];
+    byId('forecastDetail').hidden = false;
+    const outcome = (gain) => gain ? 'Ganho líquido' : 'Sem ganho líquido';
+    byId('forecastQueue').replaceChildren(...queue.map((forecast) => tableRow([
+      fmt(forecast.closeAt), outcome(forecast.predictedGain), forecast.historical ? 'Histórico' : 'Ao vivo',
+    ])));
+    const next = queue[0];
+    byId('forecastNext').textContent = next ? (next.closeAt > Date.now()
+      ? 'Próxima avaliação em cerca de ' + Math.ceil((next.closeAt - Date.now()) / 60000) + ' min.'
+      : 'Aguardando a Kraken disponibilizar a vela de avaliação.') : 'Nenhuma previsão pendente.';
+    byId('forecastEmpty').hidden = history.length > 0;
+    byId('forecastResults').hidden = history.length === 0;
+    byId('forecastHistory').replaceChildren(...history.slice(0, 6).map((event) => {
+      const row = tableRow([fmt(event.evaluatedAt), outcome(event.predictedGain), pct(event.netReturn), event.correct ? 'Sim' : 'Não']);
+      row.cells[2].className = event.netReturn > 0 ? 'positive' : event.netReturn < 0 ? 'negative' : '';
+      return row;
+    }));
   }
   function draw(candles, trades) {
     const visible = candles.slice(-Number(byId('chartRange').value));

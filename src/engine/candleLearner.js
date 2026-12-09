@@ -1,7 +1,7 @@
 import { paperFill, PAPER_ORDER_USD, workerFeatures } from './paperPolicy.js';
 
 const HORIZON = 4;
-const INTERVAL_MS = 900_000;
+export const CANDLE_INTERVAL_MS = 900_000;
 const WARMUP = 96;
 const RATE = 0.08;
 
@@ -16,23 +16,37 @@ export function advanceCandleLearner(candles, previous) {
     ? candles.findIndex((candle) => candle.time > previous.lastProcessed)
     : Math.max(79, candles.length - WARMUP);
   if (start < 0 || start >= candles.length) return null;
-  let next = previous ? { ...previous, pending: [...previous.pending], weights: [...previous.weights] } : {
+  const next = previous ? { ...previous, pending: [...previous.pending], weights: [...previous.weights] } : {
     weights: Array(9).fill(0), pending: [], historical: 0, live: 0, correct: 0, noGainCorrect: 0,
   };
+  next.recentLive = [...(next.recentLive || [])];
+  next.missing = next.missing || 0;
   for (let index = start; index < candles.length; index++) {
     const candle = candles[index];
     for (const forecast of next.pending) {
+      if (forecast.due < candle.time) {
+        next.missing++;
+        continue;
+      }
       if (forecast.due !== candle.time) continue;
       const entry = paperFill('BUY', PAPER_ORDER_USD, forecast.price);
       const exit = paperFill('SELL', entry.quantity, candle.close);
-      const label = Number(exit.quote - exit.fee > entry.quote + entry.fee);
+      const netReturn = (exit.quote - exit.fee) / (entry.quote + entry.fee) - 1;
+      const label = Number(netReturn > 0);
       const error = label - forecast.score;
       next.weights = next.weights.map((weight, i) => weight + RATE * error * forecast.vector[i]);
       if (forecast.historical) next.historical++;
       else {
+        const correct = Number(forecast.score > 0.5) === label;
         next.live++;
-        next.correct += Number(Number(forecast.score > 0.5) === label);
+        next.correct += Number(correct);
         next.noGainCorrect += Number(label === 0);
+        next.recentLive.unshift({
+          predictedAt: forecast.due - HORIZON * CANDLE_INTERVAL_MS,
+          evaluatedAt: candle.time, predictedGain: forecast.score > 0.5,
+          actualGain: Boolean(label), correct, netReturn,
+        });
+        next.recentLive.length = Math.min(next.recentLive.length, 24);
       }
       next.lastResolved = candle.time;
     }
@@ -42,8 +56,8 @@ export function advanceCandleLearner(candles, previous) {
       const logit = next.weights.reduce((sum, weight, i) => sum + weight * vector[i], 0);
       const score = 1 / (1 + Math.exp(-logit));
       next.pending.push({
-        due: candle.time + HORIZON * INTERVAL_MS, price: candle.close, score, vector,
-        historical: !previous && index < candles.length - 1,
+        due: candle.time + HORIZON * CANDLE_INTERVAL_MS, price: candle.close, score, vector,
+        historical: index < candles.length - 1,
       });
     }
     next.lastProcessed = candle.time;

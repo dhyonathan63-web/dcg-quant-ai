@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { CANDLE_INTERVAL_MS } from './src/engine/candleLearner.js';
 
 export function startPaperDashboard(port, getState) {
   const html = readFile(new URL('./paper-dashboard.html', import.meta.url), 'utf8');
@@ -16,7 +17,15 @@ export function startPaperDashboard(port, getState) {
       const learner = state.candleLearner;
       const candleTraining = learner && {
         historical: learner.historical, live: learner.live, correct: learner.correct,
-        noGainCorrect: learner.noGainCorrect, pending: learner.pending.length, lastResolved: learner.lastResolved,
+        noGainCorrect: learner.noGainCorrect, pending: learner.pending.length,
+        lastResolved: learner.lastResolved ? learner.lastResolved + CANDLE_INTERVAL_MS : null,
+        recentLive: (learner.recentLive || []).map(({ predictedAt, evaluatedAt, ...evaluation }) => ({
+          ...evaluation, predictedAt: predictedAt + CANDLE_INTERVAL_MS, evaluatedAt: evaluatedAt + CANDLE_INTERVAL_MS,
+        })),
+        scheduled: learner.pending.map(({ due, historical, score }) => ({
+          closeAt: due + CANDLE_INTERVAL_MS, historical, predictedGain: score > 0.5,
+        })),
+        missing: learner.missing || 0,
       };
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       return res.end(JSON.stringify({
