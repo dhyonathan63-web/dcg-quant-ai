@@ -15,7 +15,9 @@ export function startPaperDashboard(port, getState) {
       }));
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       return res.end(JSON.stringify({
-        position, trades, learned: state.brain.totalTrades, decision: state.lastDecision,
+        position, trades, learned: state.brain.totalTrades - (state.training?.adopted ? state.training.trainedTrades : 0),
+        training: state.training, liveDecisions: state.liveDecisions || [],
+        decision: state.lastDecision,
         lastCandle: state.lastCandle, checkedAt: state.checkedAt, candles: state.chart || [],
         netPnl: state.paperPnl ?? state.trades.reduce((sum, trade) => sum + trade.pnlUsd, 0),
       }));

@@ -50,6 +50,7 @@ export function simulateSlice(initialBrain, candles, config, shouldLearn = true)
     initialBalance = 1000,
     positionSizePct = 0.25,
     onStep,
+    longOnly = false,
   } = config;
 
   let brain = { ...initialBrain };
@@ -163,7 +164,7 @@ export function simulateSlice(initialBrain, candles, config, shouldLearn = true)
       });
       onStep?.(i, `${decision.action} · ${decision.reason}`, brain, balance);
 
-      if (decision.action === 'BUY' || decision.action === 'SELL') {
+      if (decision.action === 'BUY' || (!longOnly && decision.action === 'SELL')) {
         const atrBase = Math.max(0.003, features.atrPct || 0.003);
         const dynSL = useDynamicATR
           ? Math.max(0.0038, Math.min(0.022, atrBase * 1.6))

@@ -17,6 +17,11 @@
   .chart path{stroke:#57e2c4;stroke-width:2;fill:none;vector-effect:non-scaling-stroke}
   .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}
   th,td{text-align:left;padding:9px;border-bottom:1px solid #263548}th{color:#a7b7cb;font-weight:500}
+  .split{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}
+  .headline{font-size:27px;font-weight:700;margin:8px 0}
+  .events{margin:0;padding:0;list-style:none}.events li{padding:10px 0;border-bottom:1px solid #263548}
+  .events strong{display:block;margin:4px 0}.events span{display:block;color:#a7b7cb;font-size:.85rem}
+  @media(max-width:760px){.split{grid-template-columns:1fr}}
 </style>
 <header>
   <div><small class="accent">DCG QUANT AI</small><h1>Painel de operação</h1><p class="muted">Kraken · BTC/USD · Velas de 15 minutos · Simulação</p></div>
@@ -24,7 +29,7 @@
 </header>
 <div class="grid">
   <article><small>Posição simulada</small><p id="position">—</p></article>
-  <article><small>Operações aprendidas</small><p id="learned">—</p></article>
+  <article><small>Operações aprendidas ao vivo</small><p id="learned">—</p></article>
   <article><small>Resultado acumulado</small><p id="pnl">—</p></article>
   <article><small>Última vela analisada</small><p id="candle">—</p></article>
 </div>
@@ -34,6 +39,23 @@
   <svg class="chart" viewBox="0 0 600 180" preserveAspectRatio="none" role="img" aria-label="Histórico de preços de fechamento"><path id="line"></path></svg>
   <small id="price">Sem preço registrado</small>
 </section>
+<div class="split">
+  <section>
+    <h2>Treino histórico</h2>
+    <p class="headline accent" id="historyCount">Aguardando histórico…</p>
+    <p id="historyMeta" class="muted"></p>
+    <h2 style="margin-top:18px">Teste em velas posteriores</h2>
+    <p id="testDates" class="muted"></p>
+    <div class="table-wrap">
+      <table id="comparison" hidden><thead><tr><th>Memória</th><th>Ops.</th><th>Acerto</th><th>Resultado</th><th>Queda máx.</th></tr></thead><tbody id="models"></tbody></table>
+    </div>
+  </section>
+  <section>
+    <h2>Decisões ao vivo</h2>
+    <p id="noEvents" class="muted">Aguardando uma nova vela.</p>
+    <ol class="events" id="events"></ol>
+  </section>
+</div>
 <section>
   <h2>Últimas operações encerradas</h2>
   <p id="empty" class="muted">Nenhuma operação encerrada.</p>
@@ -46,6 +68,35 @@
   const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
   const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
   const fmt = (time) => time ? date.format(time) : '—';
+  function renderTraining(training) {
+    if (!training) return;
+    byId('historyCount').textContent = training.trainedTrades + ' operações de treino';
+    byId('historyMeta').textContent = training.trainCandles + ' velas de treino · ' +
+      (training.adopted ? 'Memória inicial carregada no robô' : 'Memória do robô preservada');
+    byId('testDates').textContent = training.testCandles + ' velas · ' + fmt(training.testStart) +
+      ' a ' + fmt(training.testEnd) + ' · Aprendizado congelado durante o teste';
+    byId('comparison').hidden = false;
+    byId('models').replaceChildren(...[['Treinada', training.learned], ['Inicial', training.baseline]].map(([name, metrics]) => {
+      const row = document.createElement('tr');
+      for (const value of [name, metrics.tradesCount, metrics.tradesCount ? metrics.winRate + '%' : '—',
+        money.format(metrics.finalBalance - 1000), metrics.maxDrawdownPct + '%']) row.insertCell().textContent = value;
+      return row;
+    }));
+  }
+  function renderEvents(events) {
+    byId('noEvents').hidden = events.length > 0;
+    byId('events').replaceChildren(...events.slice(0, 5).map((event) => {
+      const item = document.createElement('li');
+      const time = document.createElement('small');
+      const action = document.createElement('strong');
+      const reason = document.createElement('span');
+      time.textContent = fmt(event.time) + ' · ' + money.format(event.close);
+      action.textContent = event.action;
+      reason.textContent = event.decision;
+      item.append(time, action, reason);
+      return item;
+    }));
+  }
   function draw(candles) {
     const prices = candles.map((candle) => candle.close);
     if (!prices.length) return;
@@ -70,6 +121,8 @@
       byId('candle').textContent = fmt(data.lastCandle);
       byId('decision').textContent = data.decision || 'Aguardando a primeira vela…';
       draw(data.candles);
+      renderTraining(data.training);
+      renderEvents(data.liveDecisions || []);
       byId('empty').hidden = data.trades.length > 0;
       byId('tradeTable').hidden = data.trades.length === 0;
       byId('trades').replaceChildren(...data.trades.map((trade) => {

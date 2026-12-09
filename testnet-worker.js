@@ -4,6 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createInitialBrain, decideAction, learnFromTrade } from './src/engine/rlAgent.js';
 import { calcEMASeries, extractMarketFeatures } from './src/engine/indicators.js';
 import { startPaperDashboard } from './paper-dashboard.js';
+import { simulateSlice } from './src/engine/trainer.js';
 
 const base = 'https://testnet.binance.vision';
 const symbol = 'BTCUSDT';
@@ -45,9 +46,9 @@ async function loadCandles() {
     const data = await response.json();
     if (!response.ok || data.error?.length) throw new Error(`Kraken HTTP ${response.status}: ${data.error?.join(', ') || 'falha na consulta'}`);
     const rows = Object.values(data.result).find(Array.isArray);
-    return rows.slice(-101, -1).map(([time, open, high, low, close, , volume]) => ({
+    return rows.slice(-701, -1).map(([time, open, high, low, close, , volume]) => ({
       time: time * 1000, open: Number(open), high: Number(high), low: Number(low),
-      close: Number(close), volume: Number(volume),
+      close: Number(close), volume: Number(volume), timeLabel: new Date(time * 1000).toISOString(),
     }));
   }
   const raw = await request('/api/v3/klines', { symbol, interval: '15m', limit: 100 });
@@ -55,6 +56,37 @@ async function loadCandles() {
     time: candle[0], open: Number(candle[1]), high: Number(candle[2]), low: Number(candle[3]),
     close: Number(candle[4]), volume: Number(candle[5]),
   }));
+}
+
+async function prepareHistoricalTraining(state, candles) {
+  if (state.training || candles.length < 200) return state;
+  // Exclude the most recent closed candle, reserved for the live evaluation.
+  const history = candles.slice(0, -1);
+  const split = Math.floor(history.length * 0.7);
+  const initial = createInitialBrain();
+  const config = { initialBalance: 1000, longOnly: true };
+  const trained = simulateSlice(initial, history.slice(0, split), config);
+  const holdout = history.slice(split - 35);
+  const learned = simulateSlice(trained.brain, holdout, config, false);
+  const baseline = simulateSlice(initial, holdout, config, false);
+  const adopt = !state.position && state.brain.totalTrades === 0 && trained.metrics.tradesCount > 0;
+  const next = {
+    ...state,
+    brain: adopt ? trained.brain : state.brain,
+    training: {
+      trainCandles: split,
+      testCandles: history.length - split,
+      trainedTrades: trained.metrics.tradesCount,
+      adopted: adopt,
+      testStart: history[split].time,
+      testEnd: history.at(-1).time,
+      learned: learned.metrics,
+      baseline: baseline.metrics,
+    },
+  };
+  await save(next);
+  console.log('Treino histórico concluído', JSON.stringify(next.training));
+  return next;
 }
 
 async function fill(state, side, amount, candleTime, price) {
@@ -114,23 +146,27 @@ async function main() {
       if (paper && last && Date.now() - last.time <= intervalMs * 2) {
         state.checkedAt = Date.now();
         state.chart = candles.slice(-80).map(({ time, close }) => ({ time, close }));
+        state = await prepareHistoricalTraining(state, candles);
       }
       if (!last || last.time <= state.lastCandle || Date.now() - last.time > intervalMs * 2) {
         await delay(15_000);
         continue;
       }
-      const closes = candles.map((candle) => candle.close);
+      const recent = candles.slice(-100);
+      const closes = recent.map((candle) => candle.close);
       const fast = calcEMASeries(closes, 35).at(-1);
       const slow = calcEMASeries(closes, 80).at(-1);
       const macroTrend = Math.max(-1, Math.min(1, (fast / slow - 1) * 200));
-      const features = extractMarketFeatures(candles, { macroTrend });
+      const features = extractMarketFeatures(recent, { macroTrend });
       if (!features) throw new Error('Histórico insuficiente');
       let decision = 'Aguardando';
+      let action = 'Aguardou sinal';
       const position = state.position;
       if (position) {
         const change = last.close / position.entryPrice - 1;
         const reason = change <= -0.008 ? 'Stop' : change >= 0.015 ? 'Alvo' : '';
         decision = reason || 'Mantendo posição';
+        action = reason ? 'Encerrou compra' : 'Manteve posição';
         if (reason) {
           const order = await fill(state, 'SELL', { quantity: position.quantity }, last.time, last.close);
           const quote = Number(order.cummulativeQuoteQty);
@@ -152,6 +188,7 @@ async function main() {
         const signal = decideAction(state.brain, features, null, { allowExploration: false, regimeFilter: true });
         decision = signal.reason;
         if (signal.action === 'BUY') {
+          action = 'Abriu compra';
           const order = await fill(state, 'BUY', { quoteOrderQty: paper ? '20.00' : size.toFixed(2) }, last.time, last.close);
           const filled = Number(order.executedQty);
           const quote = Number(order.cummulativeQuoteQty);
@@ -163,10 +200,15 @@ async function main() {
             entryStateKey: features.stateKey, entryVector: features.featureVector, entrySignals: features.signals,
             entryOrderId: order.orderId };
         }
+        if (signal.action === 'SELL') action = 'Venda sem posição · aguardou';
       }
       state.lastCandle = last.time;
       state.lastDecision = decision;
-      const next = { ...state, pending: null };
+      const next = {
+        ...state,
+        pending: null,
+        liveDecisions: [{ time: last.time, close: last.close, action, decision }, ...(state.liveDecisions || [])].slice(0, 40),
+      };
       await save(next);
       state = next;
       console.log(mode, new Date(last.time).toISOString(), decision, '| Aprendidas:', state.brain.totalTrades);
