@@ -40,7 +40,7 @@ function computeMetrics(trades, equityCurve, initialBalance) {
   };
 }
 
-function simulateSlice(initialBrain, candles, config, shouldLearn = true) {
+export function simulateSlice(initialBrain, candles, config, shouldLearn = true) {
   const {
     stopLossPct = 0.0015,
     takeProfitPct = 0.0025,
@@ -49,6 +49,7 @@ function simulateSlice(initialBrain, candles, config, shouldLearn = true) {
     feePerSide = 0.0005,
     initialBalance = 1000,
     positionSizePct = 0.25,
+    onStep,
   } = config;
 
   let brain = { ...initialBrain };
@@ -144,6 +145,7 @@ function simulateSlice(initialBrain, candles, config, shouldLearn = true) {
         }
         equityCurve.push({ step: trades.length, equity: Number(balance.toFixed(2)) });
         openPos = null;
+        onStep?.(i, `Saída · ${exitReason}`, brain, balance, closedTrade);
         continue;
       }
     }
@@ -151,6 +153,7 @@ function simulateSlice(initialBrain, candles, config, shouldLearn = true) {
     if (!openPos) {
       // Fee-safety check: skip if volatility is too tiny to cover 2x round-trip fees
       if (useDynamicATR && features.atrPct > 0 && features.atrPct < feePerSide * 2) {
+        onStep?.(i, 'Aguardou · volatilidade abaixo das taxas', brain, balance);
         continue;
       }
 
@@ -158,6 +161,7 @@ function simulateSlice(initialBrain, candles, config, shouldLearn = true) {
         allowExploration: shouldLearn,
         regimeFilter,
       });
+      onStep?.(i, `${decision.action} · ${decision.reason}`, brain, balance);
 
       if (decision.action === 'BUY' || decision.action === 'SELL') {
         const atrBase = Math.max(0.003, features.atrPct || 0.003);
@@ -183,6 +187,9 @@ function simulateSlice(initialBrain, candles, config, shouldLearn = true) {
           entryTime: currentCandle.timeLabel,
         };
       }
+    }
+    else {
+      onStep?.(i, `Mantém posição ${openPos.side}`, brain, balance);
     }
   }
 
