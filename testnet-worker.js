@@ -36,6 +36,26 @@ async function save(state) {
   await rename(`${statePath}.tmp`, statePath);
 }
 
+async function loadCandles() {
+  if (paper) {
+    const response = await fetch('https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=15', {
+      signal: AbortSignal.timeout(12_000),
+    });
+    const data = await response.json();
+    if (!response.ok || data.error?.length) throw new Error(`Kraken HTTP ${response.status}: ${data.error?.join(', ') || 'falha na consulta'}`);
+    const rows = Object.values(data.result).find(Array.isArray);
+    return rows.slice(-101, -1).map(([time, open, high, low, close, , volume]) => ({
+      time: time * 1000, open: Number(open), high: Number(high), low: Number(low),
+      close: Number(close), volume: Number(volume),
+    }));
+  }
+  const raw = await request('/api/v3/klines', { symbol, interval: '15m', limit: 100 });
+  return raw.filter((candle) => Number(candle[6]) < Date.now()).map((candle) => ({
+    time: candle[0], open: Number(candle[1]), high: Number(candle[2]), low: Number(candle[3]),
+    close: Number(candle[4]), volume: Number(candle[5]),
+  }));
+}
+
 async function fill(state, side, amount, candleTime, price) {
   const clientId = `dcg-${side.toLowerCase()}-${candleTime}`;
   if (paper) {
@@ -83,15 +103,11 @@ async function main() {
     step = Math.max(Number(marketLot?.stepSize ?? 0), Number(lot.stepSize));
     decimals = Math.max(0, Math.ceil(-Math.log10(step)));
   }
-  console.log(`DCG Quant AI | ${mode} | BTCUSDT 15m | memória: ${statePath}`);
+  console.log(`DCG Quant AI | ${mode} | ${paper ? 'Kraken BTC/USD' : 'Binance Testnet BTC/USDT'} 15m | memória: ${statePath}`);
 
   while (true) {
     try {
-      const raw = await request('/api/v3/klines', { symbol, interval: '15m', limit: 100 });
-      const candles = raw.filter((candle) => Number(candle[6]) < Date.now()).map((candle) => ({
-        time: candle[0], open: Number(candle[1]), high: Number(candle[2]), low: Number(candle[3]),
-        close: Number(candle[4]), volume: Number(candle[5]),
-      }));
+      const candles = await loadCandles();
       const last = candles.at(-1);
       if (!last || last.time <= state.lastCandle || Date.now() - last.time > intervalMs * 2) {
         await delay(15_000);
