@@ -1,0 +1,141 @@
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { createHmac } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import { createInitialBrain, decideAction, learnFromTrade } from './src/engine/rlAgent.js';
+import { calcEMASeries, extractMarketFeatures } from './src/engine/indicators.js';
+
+const base = 'https://testnet.binance.vision';
+const symbol = 'BTCUSDT';
+const intervalMs = 900_000;
+const directory = 'data/testnet-worker';
+const statePath = `${directory}/state.json`;
+const apiKey = process.env.DCG_TESTNET_KEY;
+const secret = process.env.DCG_TESTNET_SECRET;
+const size = Number(process.env.DCG_TESTNET_ORDER_USDT);
+
+async function request(path, params = {}, method = 'GET', signed = false) {
+  const query = new URLSearchParams(params);
+  if (signed) {
+    query.set('timestamp', String(Date.now()));
+    query.set('signature', createHmac('sha256', secret).update(query.toString()).digest('hex'));
+  }
+  const response = await fetch(`${base}${path}?${query}`, {
+    method,
+    headers: signed ? { 'X-MBX-APIKEY': apiKey } : {},
+    signal: AbortSignal.timeout(12_000),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(`Binance HTTP ${response.status}: ${result.msg || 'falha na solicitação'}`);
+  return result;
+}
+
+async function save(state) {
+  await writeFile(`${statePath}.tmp`, JSON.stringify(state, null, 2), { mode: 0o600 });
+  await rename(`${statePath}.tmp`, statePath);
+}
+
+async function fill(state, side, amount, candleTime) {
+  const clientId = `dcg-${side.toLowerCase()}-${candleTime}`;
+  state.pending = { clientId, side, candleTime };
+  await save(state);
+  const order = await request('/api/v3/order', {
+    symbol, side, type: 'MARKET', newOrderRespType: 'FULL', newClientOrderId: clientId, ...amount,
+  }, 'POST', true);
+  if (order.status !== 'FILLED' || !(Number(order.executedQty) > 0) || !(Number(order.cummulativeQuoteQty) > 0)) {
+    throw new Error('Ordem sem execução integral confirmada');
+  }
+  return order;
+}
+
+async function main() {
+  if (!apiKey || !secret || !Number.isFinite(size) || size <= 0 || size > 100) {
+    throw new Error('Configure DCG_TESTNET_KEY, DCG_TESTNET_SECRET e DCG_TESTNET_ORDER_USDT (até 100 USDT).');
+  }
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  let state;
+  try {
+    state = JSON.parse(await readFile(statePath, 'utf8'));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    state = { brain: createInitialBrain(), lastCandle: 0, position: null, trades: [] };
+  }
+  if (state.pending) throw new Error(`Ordem pendente ${state.pending.clientId}. Confira na Testnet antes de retomar.`);
+  await request('/api/v3/account', {}, 'GET', true);
+  const info = await request('/api/v3/exchangeInfo', { symbol });
+  const filters = info.symbols[0].filters;
+  const marketLot = filters.find((item) => item.filterType === 'MARKET_LOT_SIZE');
+  const lot = filters.find((item) => item.filterType === 'LOT_SIZE');
+  const step = Math.max(Number(marketLot?.stepSize ?? 0), Number(lot.stepSize));
+  const decimals = Math.max(0, Math.ceil(-Math.log10(step)));
+
+  while (true) {
+    try {
+      const raw = await request('/api/v3/klines', { symbol, interval: '15m', limit: 100 });
+      const candles = raw.filter((candle) => Number(candle[6]) < Date.now()).map((candle) => ({
+        time: candle[0], open: Number(candle[1]), high: Number(candle[2]), low: Number(candle[3]),
+        close: Number(candle[4]), volume: Number(candle[5]),
+      }));
+      const last = candles.at(-1);
+      if (!last || last.time <= state.lastCandle || Date.now() - last.time > intervalMs * 2) {
+        await delay(15_000);
+        continue;
+      }
+      const closes = candles.map((candle) => candle.close);
+      const fast = calcEMASeries(closes, 35).at(-1);
+      const slow = calcEMASeries(closes, 80).at(-1);
+      const macroTrend = Math.max(-1, Math.min(1, (fast / slow - 1) * 200));
+      const features = extractMarketFeatures(candles, { macroTrend });
+      if (!features) throw new Error('Histórico insuficiente');
+      let decision = 'Aguardando';
+      const position = state.position;
+      if (position) {
+        const change = last.close / position.entryPrice - 1;
+        const reason = change <= -0.008 ? 'Stop' : change >= 0.015 ? 'Alvo' : '';
+        decision = reason || 'Mantendo posição';
+        if (reason) {
+          const order = await fill(state, 'SELL', { quantity: position.quantity }, last.time);
+          const quote = Number(order.cummulativeQuoteQty);
+          const filled = Number(order.executedQty);
+          const quoteFee = (order.fills || []).filter((item) => item.commissionAsset === 'USDT')
+            .reduce((sum, item) => sum + Number(item.commission), 0);
+          const pnlUsd = quote - quoteFee - position.cost;
+          const trade = { ...position, exitPrice: quote / filled, exitReason: reason,
+            pnlUsd, pnlPct: pnlUsd / position.cost, exitOrderId: order.orderId, time: last.time };
+          state.brain = learnFromTrade(state.brain, trade, features);
+          state.trades = [trade, ...state.trades].slice(0, 200);
+          state.position = null;
+        }
+      } else {
+        const signal = decideAction(state.brain, features, null, { allowExploration: false, regimeFilter: true });
+        decision = signal.reason;
+        if (signal.action === 'BUY') {
+          const order = await fill(state, 'BUY', { quoteOrderQty: size.toFixed(2) }, last.time);
+          const filled = Number(order.executedQty);
+          const quote = Number(order.cummulativeQuoteQty);
+          const fee = (asset) => (order.fills || []).filter((item) => item.commissionAsset === asset)
+            .reduce((sum, item) => sum + Number(item.commission), 0);
+          const quantity = (Math.floor((filled - fee('BTC')) / step + 1e-9) * step).toFixed(decimals);
+          if (!(Number(quantity) > 0)) throw new Error('Quantidade abaixo do lote de saída');
+          state.position = { side: 'LONG', quantity, entryPrice: quote / filled, cost: quote + fee('USDT'),
+            entryStateKey: features.stateKey, entryVector: features.featureVector, entrySignals: features.signals,
+            entryOrderId: order.orderId };
+        }
+      }
+      state.lastCandle = last.time;
+      state.lastDecision = decision;
+      const next = { ...state, pending: null };
+      await save(next);
+      state = next;
+      console.log(new Date(last.time).toISOString(), decision, '| Aprendidas:', state.brain.totalTrades);
+    } catch (error) {
+      if (state.pending) throw new Error(`Ordem ${state.pending.clientId} precisa de conferência. ${error.message}`);
+      console.error('Falha ao processar vela:', error.message);
+    }
+    await delay(15_000);
+  }
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
