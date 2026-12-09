@@ -4,27 +4,68 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DCG Quant AI · Operação</title>
 <style>
-  :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#090f19;color:#ecf2fa}
-  *{box-sizing:border-box}body{max-width:1150px;margin:auto;padding:36px 20px}
-  header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
-  h1{font-size:clamp(28px,5vw,46px);margin:5px 0}h2{font-size:17px;margin:0 0 12px}
-  p{margin:0}small,.muted{color:#a7b7cb}.accent{color:#57e2c4}.warn{color:#ffd58b}
-  .badge{padding:9px 13px;border:1px solid #294656;border-radius:20px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-  article,section{background:#111d2b;border:1px solid #263548;border-radius:15px;padding:18px}
-  article p{margin-top:8px;font-size:23px;font-weight:650;font-variant-numeric:tabular-nums}
-  section{margin-top:14px}.chart{display:block;width:100%;height:220px;margin-top:18px;background:#0d1623;border-radius:10px}
-  .chart path{stroke:#57e2c4;stroke-width:2;fill:none;vector-effect:non-scaling-stroke}
-  .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}
-  th,td{text-align:left;padding:9px;border-bottom:1px solid #263548}th{color:#a7b7cb;font-weight:500}
-  .split{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}
-  .headline{font-size:27px;font-weight:700;margin:8px 0}
-  .events{margin:0;padding:0;list-style:none}.events li{padding:10px 0;border-bottom:1px solid #263548}
-  .events strong{display:block;margin:4px 0}.events span{display:block;color:#a7b7cb;font-size:.85rem}
-  @media(max-width:760px){.split{grid-template-columns:1fr}}
+  :root {
+    color-scheme:dark;font:15px/1.55 system-ui,sans-serif;color:#edf5fa;background:#080d15;
+    --border:#263445;--muted:#a8b7ca;--mint:#64f2d1;--amber:#ffd391;--red:#ff9f9f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(ellipse at 15% 5%,#14302e 0%,transparent 42%),#080d15}
+  main,.topbar{width:min(100% - 44px,1340px);margin-inline:auto}
+  main{padding:38px 0 48px}
+  nav{border-bottom:1px solid var(--border);background:#0b111bd9}
+  .topbar,.hero,.panel-head,.brand{display:flex;align-items:center;gap:14px}
+  .topbar,.hero,.panel-head{justify-content:space-between;flex-wrap:wrap}
+  .topbar{min-height:65px;padding:8px 0}
+  .brand{font-weight:750;letter-spacing:.02em}
+  .logo,.coin{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;font-weight:800}
+  .logo{background:#64f2d1;color:#0c2924;font-size:12px}.coin{background:#3f3020;color:var(--amber);font-size:21px}
+  .links{display:flex;gap:24px;flex-wrap:wrap}
+  .links a{color:var(--muted);text-decoration:none}.links a:hover{color:var(--mint)}
+  :focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+  h1,h2,p{margin:0}h1{font-size:clamp(32px,5vw,50px);letter-spacing:-.05em;line-height:1.12}
+  h2{font-size:17px;margin-bottom:10px}small,.muted{color:var(--muted)}
+  .accent,.positive{color:var(--mint)}.warn{color:var(--amber)}.negative{color:var(--red)}
+  .hero{margin:0 0 24px}.hero .muted{margin-top:8px}
+  .badge{padding:7px 13px;border:1px solid #315349;border-radius:30px;background:#112822;font-size:13px}
+  .badge.warn{border-color:#5c4631;background:#272014}
+  .grid,.split,.market-grid{display:grid;gap:16px}
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  article,section{min-width:0;background:linear-gradient(145deg,#121f2e,#0d1521);border:1px solid var(--border);border-radius:17px;padding:20px}
+  article p{margin-top:7px;font-size:clamp(17px,2vw,24px);font-weight:700;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  .market-grid{grid-template-columns:minmax(0,2.4fr) minmax(260px,1fr)}
+  section{margin-top:16px;scroll-margin-top:12px}
+  .panel-head h2{margin:0}.quote{margin:12px 0 6px;font-size:clamp(26px,4vw,38px);font-weight:750;letter-spacing:-.045em}
+  .chart-frame{display:grid;grid-template-columns:minmax(0,1fr) 70px}
+  .chart{display:block;width:100%;height:230px;overflow:visible}
+  #line{stroke:var(--mint);stroke-width:2;fill:none;vector-effect:non-scaling-stroke}
+  #gridLines{stroke:#263748;stroke-width:1;stroke-dasharray:4 5;vector-effect:non-scaling-stroke}
+  .axis{display:flex;flex-direction:column;justify-content:space-between;padding:6px 0 8px 9px;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+  .times{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;padding-right:70px}
+  select{border:1px solid var(--border);border-radius:8px;padding:6px 9px;background:#101c29;color:#edf5fa;font:inherit}
+  .monitor{display:flex;flex-direction:column}
+  #decision{color:#d8e7f1;line-height:1.7;overflow-wrap:anywhere}
+  .decision-box{padding:15px;background:#0b1420;border:1px solid #26384b;border-radius:12px}
+  .monitor-body{margin-top:14px}
+  .table-wrap{overflow:auto;margin-top:10px}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--border)}
+  th{color:var(--muted);font-size:12px;font-weight:550}
+  tbody tr:hover{background:#192a39}
+  .split{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+  .headline{font-size:27px;font-weight:750;margin:5px 0}
+  .events{margin:7px 0 0;padding:0;list-style:none}
+  .events li{padding:9px 0 9px 13px;border-left:2px solid #315546;margin-top:9px}
+  .events strong,.events span{display:block}.events span{color:var(--muted);font-size:.82rem;overflow-wrap:anywhere}
+  #eventSummary,#testDates{font-size:.85rem}#periodLabel{display:block;margin-top:10px}#periodLabel[hidden]{display:none}
+  @media(max-width:920px){.market-grid,.split{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:520px){main,.topbar{width:calc(100% - 24px)}main{padding-top:23px}.links{gap:13px;font-size:12px}article,section{padding:13px}.chart{height:175px}.chart-frame{grid-template-columns:minmax(0,1fr) 56px}.times{padding-right:56px}}
 </style>
-<header>
-  <div><small class="accent">DCG QUANT AI</small><h1>Painel de operação</h1><p class="muted">Kraken · BTC/USD · Velas de 15 minutos · Simulação</p></div>
+<nav aria-label="Seções do painel"><div class="topbar">
+  <div class="brand"><span class="logo" aria-hidden="true">DCG</span> DCG Quant AI</div>
+  <div class="links"><a href="#mercado">Mercado</a><a href="#aprendizado">Aprendizado</a><a href="#operacoes">Operações</a></div>
+</div></nav>
+<main>
+<header class="hero">
+  <div><h1>Painel de operação</h1><p class="muted">Kraken · BTC/USD · 15 minutos · Simulação</p></div>
   <p id="status" class="badge" role="status">Conectando…</p>
 </header>
 <div class="grid">
@@ -33,13 +74,35 @@
   <article><small>Resultado acumulado</small><p id="pnl">—</p></article>
   <article><small>Última vela analisada</small><p id="candle">—</p></article>
 </div>
-<section>
-  <h2>Última decisão</h2>
-  <p id="decision">Aguardando a primeira vela…</p>
-  <svg class="chart" viewBox="0 0 600 180" preserveAspectRatio="none" role="img" aria-label="Histórico de preços de fechamento"><path id="line"></path></svg>
-  <small id="price">Sem preço registrado</small>
-</section>
-<div class="split">
+<div class="market-grid" id="mercado">
+  <section>
+    <div class="panel-head">
+      <div class="brand"><span class="coin" aria-hidden="true">₿</span><div><h2>Bitcoin / dólar</h2><small>Preços de fechamento · Kraken</small></div></div>
+      <label>Janela <select id="chartRange"><option value="16">4 horas</option><option value="48">12 horas</option><option value="80" selected>20 horas</option></select></label>
+    </div>
+    <p class="quote" id="price">—</p>
+    <small id="movement">Variação na janela</small>
+    <div class="chart-frame">
+      <svg class="chart" viewBox="0 0 600 180" preserveAspectRatio="none" role="img" aria-label="Preços de fechamento e marcações de operações simuladas">
+        <defs><linearGradient id="areaTint" x2="0%" y2="100%"><stop stop-color="#64f2d1" stop-opacity=".23"/><stop offset="100%" stop-color="#64f2d1" stop-opacity="0"/></linearGradient></defs>
+        <path id="gridLines" d="M0 8H600 M0 60H600 M0 112H600 M0 164H600" fill="none"/>
+        <path id="area" fill="url(#areaTint)"/><path id="line"/><g id="markers"/>
+      </svg>
+      <div id="priceAxis" class="axis"></div>
+    </div>
+    <div class="times"><time id="chartStart"></time><time id="chartEnd"></time></div>
+  </section>
+  <section class="monitor">
+    <h2>Decisões ao vivo</h2>
+    <div class="decision-box"><small>Última decisão</small><p id="decision">Aguardando a primeira vela…</p></div>
+    <div class="monitor-body">
+      <p id="eventSummary" class="muted"></p>
+      <p id="noEvents" class="muted">Aguardando uma nova vela.</p>
+      <ol class="events" id="events"></ol>
+    </div>
+  </section>
+</div>
+<div class="split" id="aprendizado">
   <section>
     <h2>Treino histórico</h2>
     <p class="headline accent" id="historyCount">Aguardando histórico…</p>
@@ -51,20 +114,15 @@
       <table id="comparison" hidden><thead><tr><th>Memória</th><th>Ops.</th><th>Acerto</th><th>Resultado</th><th>Queda máx.</th></tr></thead><tbody id="models"></tbody></table>
     </div>
   </section>
-  <section>
-    <h2>Decisões ao vivo</h2>
-    <p id="eventSummary" class="muted"></p>
-    <p id="noEvents" class="muted">Aguardando uma nova vela.</p>
-    <ol class="events" id="events"></ol>
-  </section>
-</div>
-<section>
+<section id="operacoes">
   <h2>Últimas operações encerradas</h2>
   <p id="empty" class="muted">Nenhuma operação encerrada.</p>
   <div class="table-wrap">
     <table id="tradeTable" hidden><thead><tr><th>Entrada</th><th>Saída</th><th>Motivo</th><th>Taxas</th><th>Resultado</th><th>Contexto aprendido</th></tr></thead><tbody id="trades"></tbody></table>
   </div>
 </section>
+</div>
+</main>
 <script>
   const byId = (id) => document.getElementById(id);
   const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
@@ -112,15 +170,49 @@
       return item;
     }));
   }
-  function draw(candles) {
-    const prices = candles.map((candle) => candle.close);
+  function draw(candles, trades) {
+    const visible = candles.slice(-Number(byId('chartRange').value));
+    const prices = visible.map((candle) => candle.close);
     if (!prices.length) return;
     const low = Math.min(...prices);
     const range = Math.max(Math.max(...prices) - low, 1);
-    byId('line').setAttribute('d', prices.map((price, i) =>
-      (i ? 'L' : 'M') + (10 + 580 * i / Math.max(1, prices.length - 1)) + ' ' + (170 - 160 * (price - low) / range)
-    ).join(' '));
-    byId('price').textContent = 'Último fechamento · ' + money.format(prices.at(-1));
+    const x = (i) => 600 * i / Math.max(1, prices.length - 1);
+    const y = (price) => Math.max(4, Math.min(169, 164 - 156 * (price - low) / range));
+    const line = prices.map((price, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(price)).join(' ');
+    byId('line').setAttribute('d', line);
+    byId('area').setAttribute('d', line + 'L' + x(prices.length - 1) + ' 180L0 180Z');
+    byId('priceAxis').replaceChildren(...[1, 2/3, 1/3, 0].map((ratio) => {
+      const item = document.createElement('span');
+      item.textContent = Math.round(low + ratio * range).toLocaleString('pt-BR');
+      return item;
+    }));
+    const points = trades.flatMap((trade) => [
+      [trade.entryTime, trade.entryPrice, '#64f2d1', 'Entrada'],
+      [trade.time, trade.exitPrice, '#ffd391', 'Saída'],
+    ]).flatMap(([time, price, color, label]) => {
+      const index = visible.findIndex((candle) => candle.time === time);
+      if (index < 0 || !Number.isFinite(price)) return [];
+      const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      const point = document.createElementNS(group.namespaceURI, 'circle');
+      const title = document.createElementNS(group.namespaceURI, 'title');
+      title.textContent = label + ' · ' + fmt(time) + ' · ' + money.format(price);
+      point.setAttribute('cx', x(index));
+      point.setAttribute('cy', y(price));
+      point.setAttribute('r', '4');
+      point.setAttribute('fill', color);
+      group.append(title, point);
+      return [group];
+    });
+    byId('markers').replaceChildren(...points);
+    const last = prices.at(-1);
+    const change = (last / prices[0] - 1) * 100;
+    byId('price').textContent = money.format(last);
+    byId('movement').textContent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2, signDisplay: 'exceptZero' })
+      .format(change) + '% na janela · Verde: entrada · Âmbar: saída';
+    byId('movement').className = change < 0 ? 'negative' : 'positive';
+    byId('chartStart').textContent = fmt(visible[0].time);
+    byId('chartEnd').textContent = fmt(visible.at(-1).time);
+    byId('chartRange').onchange = () => draw(candles, trades);
   }
   async function refresh() {
     try {
@@ -133,9 +225,10 @@
       byId('position').textContent = data.position ? 'Compra · ' + money.format(data.position.entryPrice) : 'Sem posição';
       byId('learned').textContent = data.learned;
       byId('pnl').textContent = money.format(data.netPnl);
+      byId('pnl').className = data.netPnl > 0 ? 'positive' : data.netPnl < 0 ? 'negative' : '';
       byId('candle').textContent = fmt(data.lastCandle);
       byId('decision').textContent = data.decision || 'Aguardando a primeira vela…';
-      draw(data.candles);
+      draw(data.candles, data.trades);
       renderTraining(data.training);
       renderEvents(data.liveDecisions || [], data.decisionsCount ?? 0);
       byId('empty').hidden = data.trades.length > 0;
