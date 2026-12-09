@@ -1,6 +1,6 @@
 // Motor de backtest da Ômega — validação honesta, sem autoengano.
 //
-// Procedimento (o mesmo padrão que a Ômega cobra do AlphaBot):
+// Procedimento (o mesmo padrão que a Ômega cobra do DCG Quant AI):
 //   1. Treino (60%): o Q-learning aprende com exploração (epsilon 15%),
 //      os limiares de RSI são ajustados pela experiência.
 //   2. Validação (20%): Q e limiares CONGELADOS, epsilon só 5% (ao vivo).

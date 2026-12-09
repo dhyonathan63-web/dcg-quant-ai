@@ -1,6 +1,6 @@
 # Ômega — a paciente · README
 
-IA rival de day trade para competir com o AlphaBot DayTrade IA.
+IA rival de day trade para competir com o DCG Quant AI.
 Reversão à média (Bollinger + RSI) com Q-learning. **Só papel,
 Binance Testnet. Nunca dinheiro real — não existe código de ordem
 real neste projeto.**
@@ -32,7 +32,7 @@ não há código de ordem assinada. É uma decisão de segurança — para
 operar de verdade seria preciso criar esse código do zero, com
 trava de Testnet e revisão. Por enquanto, papel.
 
-Regras de chaves (para qualquer bot, inclusive o AlphaBot):
+Regras de chaves (para qualquer bot, inclusive o DCG Quant AI):
 - Chave só de Testnet, criada em https://testnet.binance.vision
   (login com GitHub → Generate HMAC_SHA256 Key).
 - Permissão só de trade (spot), **sem saque**.

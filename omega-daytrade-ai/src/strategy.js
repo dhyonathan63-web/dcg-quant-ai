@@ -1,6 +1,6 @@
 // Estratégia da Ômega — reversão à média, a paciente.
 //
-// Ela NÃO persegue tendência (é o contrário do AlphaBot e do Beta).
+// Ela NÃO persegue tendência (é o contrário do DCG Quant AI e do Beta).
 // Ela espera o preço esticar demais da média e opera o retorno:
 //
 // COMPRA (o preço caiu demais):

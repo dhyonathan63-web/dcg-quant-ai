@@ -856,7 +856,7 @@ const server = http.createServer(async (req, res) => {
             {
               role: 'system',
               content:
-                'Você é o Supervisor IA (120B via Groq) de um robô de Day Trade chamado AlphaBot. Seja direto, técnico, realista sobre gestão de risco e responda em português do Brasil.',
+                'Você é o Supervisor IA (120B via Groq) do robô de Day Trade DCG Quant AI. Seja direto, técnico, realista sobre gestão de risco e responda em português do Brasil.',
             },
             { role: 'user', content: prompt },
           ],
@@ -1178,9 +1178,9 @@ Escreva UMA única regra curta, prática e acionável em português (máximo 18 
         // Omega offline
       }
 
-      // Build AlphaBot error & self-correction learning feed
+      // Build DCG Quant AI error & self-correction learning feed
       const alphaTrades = readTailJsonl(path.join(DATA_DIR, 'duel_trades.jsonl'), 10)
-        .filter((t) => t.bot === 'AlphaBot' || !t.bot)
+        .filter((t) => t.bot === 'DCG Quant AI' || t.bot === 'AlphaBot' || !t.bot)
         .slice(-5)
         .reverse();
       const evoHist = loadEvolutionLog(5);
@@ -1235,7 +1235,7 @@ Escreva UMA única regra curta, prática e acionável em português (máximo 18 
 
       return reply(200, {
         ok: true,
-        duelRivals: ['AlphaBot (3001)', 'Ômega (3100)'],
+        duelRivals: ['DCG Quant AI (3001)', 'Ômega (3100)'],
         alpha: board?.liveScoreboard?.alpha || null,
         alphaAutoEvolution: autoEvoState,
         alphaLearningLog,
@@ -1520,5 +1520,5 @@ setInterval(() => {
 }, AUTO_EVO_INTERVAL_MS);
 
 server.listen(PORT, () => {
-  console.log(`AlphaBot Broker Bridge rodando em http://localhost:${PORT} (Auto-Evolução ativa: a cada 6h, Paper/Testnet ONLY)`);
+  console.log(`DCG Quant AI Broker Bridge rodando em http://localhost:${PORT} (Auto-Evolução ativa: a cada 6h, Paper/Testnet ONLY)`);
 });

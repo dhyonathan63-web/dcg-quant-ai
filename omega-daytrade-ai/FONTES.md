@@ -61,7 +61,7 @@ O que foi usado para desenhar a Ômega, com as lições tiradas de cada fonte.
 - **zzzizo/HFT-bot-mainscript** — https://github.com/zzzizo/HFT-bot-mainscript
   "Testnet-first for safe development".
 
-## 4. Validação honesta (o que a Ômega cobra do AlphaBot)
+## 4. Validação honesta (o que a Ômega cobra do DCG Quant AI)
 
 - **QuantIDE — "Walk-Forward Validation for Systematic Strategies"**
   https://www.quantide.io/guides/walk-forward-validation-systematic-strategies

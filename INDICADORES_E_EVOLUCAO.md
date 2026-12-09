@@ -1,4 +1,4 @@
-# Documentação de Indicadores, Limites e Rotina de Evolução — AlphaBot IA v5.1
+# Documentação de Indicadores, Limites e Rotina de Evolução — DCG Quant AI
 
 ## 1. Fórmulas e Limites dos Indicadores (`src/engine/indicators.js`)
 

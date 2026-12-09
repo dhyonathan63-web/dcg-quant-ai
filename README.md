@@ -1,6 +1,6 @@
-# AlphaBot DayTrade IA V2
+# DCG Quant AI
 
-Versão de trabalho criada a partir do AlphaBot original, com foco em validação honesta, proteção operacional e paridade entre backtest e execução.
+Nova IA de day trade de Dhyonathan Castro Gouveia, criada a partir do projeto original e evoluída com foco em validação honesta, proteção operacional e paridade entre backtest e execução.
 
 ## Segurança
 

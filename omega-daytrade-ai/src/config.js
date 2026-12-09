@@ -17,9 +17,9 @@ export const CONFIG = {
   // Taxas: 0,05% por lado = 0,10% ida e volta (padrão spot Binance).
   feePerSidePct: 0.05,
   positionPct: 25, // 25% da banca por operação (o código divide por 100)
-  maxPositionPct: 35, // teto igual ao do AlphaBot (duelo justo)
+  maxPositionPct: 35, // teto igual ao do DCG Quant AI (duelo justo)
 
-  // Limites de risco — iguais aos do AlphaBot para o duelo ser justo.
+  // Limites de risco — iguais aos do DCG Quant AI para o duelo ser justo.
   risk: {
     dailyLossPct: 5, // para o dia se perder 5% da banca inicial
     maxDrawdownPct: 8, // para tudo se a banca cair 8% do pico

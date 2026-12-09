@@ -1,4 +1,4 @@
-# AlphaBot DayTrade IA V2 — endurecimento inicial
+# DCG Quant AI — endurecimento inicial
 
 Esta versão foi criada a partir do repositório original e mantém o projeto original separado.
 

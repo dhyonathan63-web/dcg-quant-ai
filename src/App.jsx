@@ -760,7 +760,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `AlphaBot_Brain_Gen${brain.generation}.json`;
+    a.download = `DCG_Quant_AI_Brain_Gen${brain.generation}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -1594,7 +1594,7 @@ export default function App() {
   const handleSendTelegram = async () => {
     setTgStatus('Enviando...');
     try {
-      const msg = `*AlphaBot IA (${symbol} ${timeframe})*\nGeração #${brain.generation} | Win Rate: ${localAudit.winRate}%\nProfit Factor: ${localAudit.profitFactor} | Drawdown Cego: ${localAudit.maxDrawdownPct}%\nProntidão p/ Real: ${localAudit.readinessScore}%`;
+    const msg = `*DCG Quant AI (${symbol} ${timeframe})*\nGeração #${brain.generation} | Win Rate: ${localAudit.winRate}%\nProfit Factor: ${localAudit.profitFactor} | Drawdown Cego: ${localAudit.maxDrawdownPct}%\nProntidão p/ Real: ${localAudit.readinessScore}%`;
       await sendTelegramAlert(tgToken, tgChatId, msg);
       setTgStatus('Alerta enviado para seu Telegram!');
     } catch (err) {
@@ -1636,7 +1636,7 @@ export default function App() {
             </div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight text-white flex items-center gap-2">
               <Brain className="w-7 h-7 text-emerald-400" />
-              AlphaBot <span className="text-emerald-400">DayTrade IA</span>
+              DCG <span className="text-emerald-400">Quant AI</span>
             </h1>
           </div>
 
@@ -2020,12 +2020,12 @@ export default function App() {
 
           return (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {/* CARD ALPHABOT (15m, DNA #28, Auto-Evolução 6h) */}
+              {/* CARD DCG QUANT AI (15m, DNA #28, Auto-Evolução 6h) */}
               <div className="bg-slate-900/95 border border-emerald-500/35 rounded-3xl p-4 shadow-lg space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <span className="text-sm font-black text-emerald-300">AlphaBot · Tendência (15m · 5 pares)</span>
+                    <span className="text-sm font-black text-emerald-300">DCG Quant AI · Tendência (15m · 5 pares)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 font-bold">
@@ -2062,7 +2062,7 @@ export default function App() {
                 </div>
 
                 <div className="space-y-1">
-                  <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wide">Estudo de Erros & Correções Automáticas (AlphaBot)</div>
+                  <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wide">Estudo de Erros & Correções Automáticas (DCG Quant AI)</div>
                   <div className="max-h-28 overflow-y-auto space-y-1 pr-1">
                     {aLog.length === 0 ? (
                       <div className="text-[11px] text-slate-500 italic">Aguardando operações fechadas para registrar lições...</div>
@@ -2651,7 +2651,7 @@ export default function App() {
               const oOnline = Boolean(duelData?.omega?.online);
               const aEq = Number(a?.equity ?? 1000);
               const oEq = Number(oBoard?.bankrollUsdt ?? oStatus?.bankrollUsdt ?? 1000);
-              const leader = aEq > oEq ? 'AlphaBot na frente' : oEq > aEq ? 'Ômega na frente' : 'EMPATE ($1,000 × $1,000)';
+              const leader = aEq > oEq ? 'DCG Quant AI na frente' : oEq > aEq ? 'Ômega na frente' : 'EMPATE ($1,000 × $1,000)';
               return (
                 <div className="p-5 space-y-4 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-2xl px-4 py-3">
@@ -2669,12 +2669,12 @@ export default function App() {
                   </div>
 
                   <div className="grid md:grid-cols-2 gap-4">
-                    {/* ALPHABOT CARD */}
+                    {/* DCG QUANT AI CARD */}
                     <div className="bg-slate-950 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
                       <div className="flex items-center justify-between">
                         <div>
                           <div className="text-base font-black text-emerald-400 flex items-center gap-2">
-                            <Brain className="w-4 h-4" /> AlphaBot <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">PORTA 3001</span>
+                            <Brain className="w-4 h-4" /> DCG Quant AI <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">PORTA 3001</span>
                           </div>
                           <div className="text-[11px] text-slate-400 mt-0.5">{a?.strategy || 'Tendência EMA + ATR >= 0,42% + Anti-Serrote + Macro 4h'}</div>
                         </div>

@@ -1,4 +1,4 @@
-// Gestão de risco — os mesmos limites do AlphaBot (duelo justo).
+// Gestão de risco — os mesmos limites do DCG Quant AI (duelo justo).
 //
 // - Perda diária de 5% da banca inicial: o dia acabou, sem novas entradas.
 // - Drawdown de 8% do pico da banca: tudo parado até reset manual.

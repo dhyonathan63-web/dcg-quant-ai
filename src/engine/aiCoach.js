@@ -120,7 +120,7 @@ export async function askMetaLlamaSupervisor(groqApiKey, payload) {
     .map(([k, v]) => `${k.toUpperCase()}: ${(v * 100).toFixed(1)}%`)
     .join(', ');
 
-  const prompt = `Você é um Especialista Quantitativo em Day Trade supervisionando um robô autônomo com Rede Neural MLP + Q-Learning chamado AlphaBot.
+  const prompt = `Você é um Especialista Quantitativo em Day Trade supervisionando o robô autônomo DCG Quant AI, com Rede Neural MLP + Q-Learning.
 Analise os dados atuais abaixo e dê um diagnóstico objetivo em português do Brasil (máximo 6 tópicos curtos):
 - Ativo/Timeframe: ${symbol} (${timeframe})
 - Geração da IA: #${brain.generation} | Total Trades Aprendidos: ${brain.totalTrades} | Win Rate: ${audit.winRate}%
@@ -186,7 +186,7 @@ export function buildWhatsAppReportUrl({ symbol, timeframe, brain, audit, blindM
     .join(' | ');
 
   const text = [
-    `🤖 *Relatório AlphaBot DayTrade IA* (${symbol} ${timeframe})`,
+    `🤖 *Relatório DCG Quant AI* (${symbol} ${timeframe})`,
     `• Geração: #${brain.generation} (${brain.totalTrades} trades)`,
     `• Taxa de Acerto: ${audit.winRate}%`,
     `• Profit Factor: ${audit.profitFactor} | Drawdown Cego: ${audit.maxDrawdownPct}%`,

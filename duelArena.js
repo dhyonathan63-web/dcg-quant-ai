@@ -1,6 +1,6 @@
 /**
  * DUEL ARENA (Paper Trading ONLY — NO LIVE ORDERS):
- * AlphaBot (Evolved DNA #24: ATR >= 0.42% + Anti-Sawtooth + Macro 4h)
+ * DCG Quant AI (Evolved DNA #24: ATR >= 0.42% + Anti-Sawtooth + Macro 4h)
  *   vs
  * Beta (Pure Trend Follower: EMA 9/21 Crossover + ADX >= 20 + Macro 4h, NO genetic evolution)
  *
@@ -224,7 +224,7 @@ export async function runHistoricalDuel(candlesPerSymbol = 6000) {
 
   function simulateBot(isAlpha) {
     const bot = createBotState(
-      isAlpha ? 'AlphaBot' : 'Beta',
+      isAlpha ? 'DCG Quant AI' : 'Beta',
       isAlpha
         ? 'DNA #24 (ATR>=0.42% + Anti-Serrote + Macro 4h)'
         : 'Seguidor de Tendência Puro (EMA 9/21 + ADX>=20 + Macro 4h)'
@@ -330,7 +330,7 @@ export async function runHistoricalDuel(candlesPerSymbol = 6000) {
     candlesPerSymbol,
     alpha,
     beta,
-    leader: alpha.equity > beta.equity ? 'AlphaBot' : beta.equity > alpha.equity ? 'Beta' : 'EMPATE',
+    leader: alpha.equity > beta.equity ? 'DCG Quant AI' : beta.equity > alpha.equity ? 'Beta' : 'EMPATE',
   };
 }
 
@@ -353,7 +353,7 @@ function loadOrInitArena() {
     startedAt: new Date().toISOString(),
     historicalBenchmark: null,
     liveState: {
-      alpha: createBotState('AlphaBot', `DNA #${dnaGen} (ATR>=0.42% + Anti-Serrote + Macro 4h)`),
+      alpha: createBotState('DCG Quant AI', `DNA #${dnaGen} (ATR>=0.42% + Anti-Serrote + Macro 4h)`),
       beta: createBotState('Beta', 'Seguidor de Tendência Puro (EMA 9/21 + ADX>=20 + Macro 4h)'),
     },
     liveScoreboard: null,
@@ -366,7 +366,7 @@ function saveArena(arena, livePrices = {}) {
   const betaSum = formatBotSummary(arena.liveState.beta, livePrices);
   arena.liveScoreboard = {
     updatedAt: new Date().toISOString(),
-    leader: alphaSum.equity > betaSum.equity ? 'AlphaBot' : betaSum.equity > alphaSum.equity ? 'Beta' : 'EMPATE',
+    leader: alphaSum.equity > betaSum.equity ? 'DCG Quant AI' : betaSum.equity > alphaSum.equity ? 'Beta' : 'EMPATE',
     alpha: alphaSum,
     beta: betaSum,
   };
@@ -544,7 +544,7 @@ if (isDirect) {
       if (mode === '--bench') process.exit(0);
     }
 
-    console.log('[DUEL] Arena Ao Vivo (Paper Trading ONLY) iniciada: AlphaBot vs Beta (loop 30s)...');
+    console.log('[DUEL] Arena Ao Vivo (Paper Trading ONLY) iniciada: DCG Quant AI vs Beta (loop 30s)...');
     const tick = async () => {
       try {
         const champ = loadChampionDNA();

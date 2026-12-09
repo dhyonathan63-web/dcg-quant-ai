@@ -8,7 +8,7 @@
 // atualizada: Q(s,a) += α [ r + γ · max Q(s',·) − Q(s,a) ].
 //
 // A tabela também VETA entradas: se Q(estado, ENTRAR) <= Q(estado, PULAR),
-// a Ômega pula o sinal — é o mesmo mecanismo de veto da Q-table do AlphaBot.
+// a Ômega pula o sinal — é o mesmo mecanismo de veto da Q-table do DCG Quant AI.
 //
 // Além da tabela, os limiares de RSI são ajustados pela experiência:
 // cada faixa de RSI acumula vitórias/derrotas; faixa que perde demais

@@ -1,6 +1,6 @@
 // Ômega — servidor de papel (Binance Testnet = dados públicos, sem ordens).
 //
-// Padrão seguido do server.js do AlphaBot: ESM, node:http, CORS por
+// Padrão seguido do server.js do DCG Quant AI: ESM, node:http, CORS por
 // allowlist (nunca '*'), configuração em memória. Diferença principal:
 // AQUI NÃO EXISTE broker real. Não há função de ordem assinada nem
 // variável de ambiente LIVE — o único broker é o PaperBroker.
@@ -321,7 +321,7 @@ function dashboardHtml() {
   const st = statusPayload();
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ômega — a paciente</title>
 <style>body{font-family:system-ui;background:#0f1220;color:#e8eaf2;margin:0;padding:24px}h1{margin:0 0 4px}.sub{color:#9aa3c0;margin:0 0 20px}.card{background:#1a1e33;border:1px solid #2a2f4d;border-radius:12px;padding:16px;margin-bottom:12px}.big{font-size:28px}.green{color:#4ade80}.red{color:#f87171}.muted{color:#9aa3c0;font-size:13px}table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid #2a2f4d;text-align:left;font-size:14px}</style></head>
-<body><h1>Ω Ômega — a paciente</h1><p class="sub">Rival do AlphaBot · reversão à média + Q-learning · só papel (Testnet), nunca dinheiro real</p>
+<body><h1>Ω Ômega — a paciente</h1><p class="sub">Rival do DCG Quant AI · reversão à média + Q-learning · só papel (Testnet), nunca dinheiro real</p>
 <div class="card"><div class="muted">BANCA SIMULADA</div><div class="big">US$ ${sb.bankrollUsdt} <span class="muted">(inicial US$ ${sb.startingBankrollUsdt} + líquido US$ ${sb.netPnlUsdt})</span></div>
 <div>Acerto: <b>${sb.winRatePct}%</b> · Operações: <b>${sb.trades}</b> (${sb.wins}V / ${sb.losses}D) · PF: <b>${sb.profitFactor}</b> · Status: <b>${st.running ? 'rodando' : 'parada'}</b></div>
 <div class="muted">Última decisão: ${st.lastDecision}</div></div>

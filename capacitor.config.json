@@ -1,12 +1,12 @@
 {
-  "appId": "com.alphabot.daytradeia",
-  "appName": "AlphaBot DayTrade IA",
+  "appId": "com.dcg.quantai",
+  "appName": "DCG Quant AI",
   "webDir": "dist",
   "android": {
     "allowMixedContent": true
   },
   "server": {
-    "url": "https://dhyonathan63-web.github.io/alphabot-daytrade-ia/",
+    "url": "https://dhyonathan63-web.github.io/dcg-quant-ai/",
     "cleartext": true,
     "allowNavigation": [
       "dhyonathan63-web.github.io",

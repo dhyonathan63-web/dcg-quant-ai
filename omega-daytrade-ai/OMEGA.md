@@ -1,12 +1,12 @@
 # Ω Ômega — a paciente
 
-Rival oficial do AlphaBot DayTrade IA no duelo da Sala AlphaBot.
+Rival oficial do DCG Quant AI no duelo da sala de comparação.
 Criada pelo Muse a pedido de Dhyonathan, só para o PC, só papel
 (Binance Testnet), nunca dinheiro real.
 
 ## Personalidade
 
-A Ômega é **a paciente**. Enquanto o AlphaBot persegue tendência e o
+A Ômega é **a paciente**. Enquanto o DCG Quant AI persegue tendência e o
 Beta segue tendência com EMA, a Ômega faz o contrário: ela espera.
 Ela fica em dinheiro a maior parte do tempo, olhando o preço esticar
 demais da média, e só ataca quando o elástico está no limite — para
@@ -42,7 +42,7 @@ Pares: ETHUSDT, SOLUSDT, BNBUSDT. Velas de 15m. Banca simulada US$ 1.000.
 - RSI volta a 50 (o fôlego acabou).
 - 12 velas (3h) sem reverter: sai para não ficar presa na tendência.
 
-**Tamanho:** 25% da banca por operação (teto 35%, igual ao AlphaBot).
+**Tamanho:** 25% da banca por operação (teto 35%, igual ao DCG Quant AI).
 **Taxas:** 0,05% por lado (0,10% ida e volta).
 
 ## Como ela aprende — Q-learning tabular
@@ -64,7 +64,7 @@ A tabela é salva em `data/qtable.json` e carregada ao iniciar.
 Exemplo real do backtest: o limiar de compra foi de 30 para 26 porque
 a faixa extrema de RSI estava perdendo (2 vitórias / 7 derrotas).
 
-## Risco — igual ao AlphaBot (duelo justo)
+## Risco — igual ao DCG Quant AI (duelo justo)
 
 - Perda diária de 5% da banca inicial: o dia acabou.
 - Drawdown de 8% do pico: tudo parado até reset manual.
