@@ -1,10 +1,11 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { createHmac } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createInitialBrain, decideAction, learnFromTrade } from './src/engine/rlAgent.js';
-import { calcEMASeries, extractMarketFeatures } from './src/engine/indicators.js';
+import { createInitialBrain, learnFromTrade } from './src/engine/rlAgent.js';
 import { startPaperDashboard } from './paper-dashboard.js';
-import { simulateSlice } from './src/engine/trainer.js';
+import {
+  evaluatePaperHistory, paperFill, PAPER_ORDER_USD, positionFromFill, tradeFromFill, workerDecision, workerFeatures,
+} from './src/engine/paperPolicy.js';
 
 const base = 'https://testnet.binance.vision';
 const symbol = 'BTCUSDT';
@@ -59,29 +60,21 @@ async function loadCandles() {
 }
 
 async function prepareHistoricalTraining(state, candles) {
-  if (state.training || candles.length < 200) return state;
+  if (state.training?.windows || candles.length < 200) return state;
   // Exclude the most recent closed candle, reserved for the live evaluation.
   const history = candles.slice(0, -1);
-  const split = Math.floor(history.length * 0.7);
-  const initial = createInitialBrain();
-  const config = { initialBalance: 1000, longOnly: true };
-  const trained = simulateSlice(initial, history.slice(0, split), config);
-  const holdout = history.slice(split - 35);
-  const learned = simulateSlice(trained.brain, holdout, config, false);
-  const baseline = simulateSlice(initial, holdout, config, false);
+  const { initialTraining: trained, trainCandles, windows } = evaluatePaperHistory(history);
   const adopt = !state.position && state.brain.totalTrades === 0 && trained.metrics.tradesCount > 0;
   const next = {
     ...state,
     brain: adopt ? trained.brain : state.brain,
     training: {
-      trainCandles: split,
-      testCandles: history.length - split,
+      trainCandles,
       trainedTrades: trained.metrics.tradesCount,
       adopted: adopt,
-      testStart: history[split].time,
-      testEnd: history.at(-1).time,
-      learned: learned.metrics,
-      baseline: baseline.metrics,
+      historicalSamplesInMemory: adopt ? trained.metrics.tradesCount :
+        (state.training?.adopted ? state.training.trainedTrades : 0),
+      windows,
     },
   };
   await save(next);
@@ -92,13 +85,12 @@ async function prepareHistoricalTraining(state, candles) {
 async function fill(state, side, amount, candleTime, price) {
   const clientId = `dcg-${side.toLowerCase()}-${candleTime}`;
   if (paper) {
-    const quantity = side === 'BUY' ? Number(amount.quoteOrderQty) / price : Number(amount.quantity);
-    const quote = quantity * price;
+    const { quantity, quote, fee } = paperFill(side, Number(amount.quoteOrderQty || amount.quantity), price);
     return {
       orderId: `paper-${clientId}`,
       executedQty: quantity,
       cummulativeQuoteQty: quote,
-      fills: [{ commissionAsset: 'USDT', commission: quote * 0.0005 }],
+      fills: [{ commissionAsset: 'USDT', commission: fee }],
     };
   }
   state.pending = { clientId, side, candleTime };
@@ -152,53 +144,48 @@ async function main() {
         await delay(15_000);
         continue;
       }
-      const recent = candles.slice(-100);
-      const closes = recent.map((candle) => candle.close);
-      const fast = calcEMASeries(closes, 35).at(-1);
-      const slow = calcEMASeries(closes, 80).at(-1);
-      const macroTrend = Math.max(-1, Math.min(1, (fast / slow - 1) * 200));
-      const features = extractMarketFeatures(recent, { macroTrend });
+      const features = workerFeatures(candles);
       if (!features) throw new Error('Histórico insuficiente');
       let decision = 'Aguardando';
       let action = 'Aguardou sinal';
       const position = state.position;
+      const signal = workerDecision(state.brain, features, position);
       if (position) {
-        const change = last.close / position.entryPrice - 1;
-        const reason = change <= -0.008 ? 'Stop' : change >= 0.015 ? 'Alvo' : '';
-        decision = reason || 'Mantendo posição';
-        action = reason ? 'Encerrou compra' : 'Manteve posição';
-        if (reason) {
+        decision = signal.reason;
+        action = signal.action === 'SELL' ? 'Encerrou compra' : 'Manteve posição';
+        if (signal.action === 'SELL') {
           const order = await fill(state, 'SELL', { quantity: position.quantity }, last.time, last.close);
           const quote = Number(order.cummulativeQuoteQty);
           const filled = Number(order.executedQty);
           const quoteFee = (order.fills || []).filter((item) => item.commissionAsset === 'USDT')
             .reduce((sum, item) => sum + Number(item.commission), 0);
-          const pnlUsd = quote - quoteFee - position.cost;
-          const trade = { ...position, exitPrice: quote / filled, exitReason: reason,
-            pnlUsd, pnlPct: pnlUsd / position.cost, exitOrderId: order.orderId, time: last.time };
+          const trade = {
+            ...tradeFromFill(position, filled, quote, quoteFee, signal.reason, last.time),
+            exitOrderId: order.orderId,
+          };
           state.brain = learnFromTrade(state.brain, trade, features);
           if (paper) {
             const previousPnl = state.paperPnl ?? state.trades.reduce((sum, item) => sum + item.pnlUsd, 0);
-            state.paperPnl = previousPnl + pnlUsd;
+            state.paperPnl = previousPnl + trade.pnlUsd;
           }
           state.trades = [trade, ...state.trades].slice(0, 200);
           state.position = null;
         }
       } else {
-        const signal = decideAction(state.brain, features, null, { allowExploration: false, regimeFilter: true });
         decision = signal.reason;
         if (signal.action === 'BUY') {
           action = 'Abriu compra';
-          const order = await fill(state, 'BUY', { quoteOrderQty: paper ? '20.00' : size.toFixed(2) }, last.time, last.close);
+          const order = await fill(state, 'BUY', { quoteOrderQty: (paper ? PAPER_ORDER_USD : size).toFixed(2) }, last.time, last.close);
           const filled = Number(order.executedQty);
           const quote = Number(order.cummulativeQuoteQty);
           const fee = (asset) => (order.fills || []).filter((item) => item.commissionAsset === asset)
             .reduce((sum, item) => sum + Number(item.commission), 0);
           const quantity = paper ? filled : (Math.floor((filled - fee('BTC')) / step + 1e-9) * step).toFixed(decimals);
           if (!(Number(quantity) > 0)) throw new Error('Quantidade abaixo do lote de saída');
-          state.position = { side: 'LONG', quantity, entryPrice: quote / filled, cost: quote + fee('USDT'),
-            entryStateKey: features.stateKey, entryVector: features.featureVector, entrySignals: features.signals,
-            entryOrderId: order.orderId };
+          state.position = {
+            ...positionFromFill(features, filled, quote, fee('USDT'), last.time),
+            quantity, entryOrderId: order.orderId,
+          };
         }
         if (signal.action === 'SELL') action = 'Venda sem posição · aguardou';
       }
@@ -207,6 +194,7 @@ async function main() {
       const next = {
         ...state,
         pending: null,
+        decisionsCount: (state.decisionsCount || 0) + 1,
         liveDecisions: [{ time: last.time, close: last.close, action, decision }, ...(state.liveDecisions || [])].slice(0, 40),
       };
       await save(next);

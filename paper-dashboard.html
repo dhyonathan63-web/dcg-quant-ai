@@ -44,14 +44,16 @@
     <h2>Treino histórico</h2>
     <p class="headline accent" id="historyCount">Aguardando histórico…</p>
     <p id="historyMeta" class="muted"></p>
-    <h2 style="margin-top:18px">Teste em velas posteriores</h2>
+    <h2 style="margin-top:18px">Teste por período</h2>
     <p id="testDates" class="muted"></p>
+    <label id="periodLabel" hidden>Período <select id="period"></select></label>
     <div class="table-wrap">
       <table id="comparison" hidden><thead><tr><th>Memória</th><th>Ops.</th><th>Acerto</th><th>Resultado</th><th>Queda máx.</th></tr></thead><tbody id="models"></tbody></table>
     </div>
   </section>
   <section>
     <h2>Decisões ao vivo</h2>
+    <p id="eventSummary" class="muted"></p>
     <p id="noEvents" class="muted">Aguardando uma nova vela.</p>
     <ol class="events" id="events"></ol>
   </section>
@@ -60,7 +62,7 @@
   <h2>Últimas operações encerradas</h2>
   <p id="empty" class="muted">Nenhuma operação encerrada.</p>
   <div class="table-wrap">
-    <table id="tradeTable" hidden><thead><tr><th>Fechamento</th><th>Motivo</th><th>Preço</th><th>Resultado</th></tr></thead><tbody id="trades"></tbody></table>
+    <table id="tradeTable" hidden><thead><tr><th>Entrada</th><th>Saída</th><th>Motivo</th><th>Taxas</th><th>Resultado</th><th>Contexto aprendido</th></tr></thead><tbody id="trades"></tbody></table>
   </div>
 </section>
 <script>
@@ -73,18 +75,31 @@
     byId('historyCount').textContent = training.trainedTrades + ' operações de treino';
     byId('historyMeta').textContent = training.trainCandles + ' velas de treino · ' +
       (training.adopted ? 'Memória inicial carregada no robô' : 'Memória do robô preservada');
-    byId('testDates').textContent = training.testCandles + ' velas · ' + fmt(training.testStart) +
-      ' a ' + fmt(training.testEnd) + ' · Aprendizado congelado durante o teste';
+    const windows = training.windows || [{ ...training, start: training.testStart, end: training.testEnd, candles: training.testCandles }];
+    const select = byId('period');
+    if (select.options.length !== windows.length) {
+      select.replaceChildren(...windows.map((_, i) => new Option('Período ' + (i + 1), i)));
+    }
+    byId('periodLabel').hidden = windows.length < 2;
+    const selected = windows[Number(select.value)] || windows[0];
+    byId('testDates').textContent = selected.candles + ' velas · ' + fmt(selected.start) +
+      ' a ' + fmt(selected.end) + ' · Memória congelada. Resultado de operações encerradas.';
     byId('comparison').hidden = false;
-    byId('models').replaceChildren(...[['Treinada', training.learned], ['Inicial', training.baseline]].map(([name, metrics]) => {
+    const models = [['Treinada', selected.learned], ['Inicial', selected.baseline], ['Regra de médias', selected.ema]];
+    byId('models').replaceChildren(...models.filter(([, metrics]) => metrics).map(([name, metrics]) => {
       const row = document.createElement('tr');
-      for (const value of [name, metrics.tradesCount, metrics.tradesCount ? metrics.winRate + '%' : '—',
-        money.format(metrics.finalBalance - 1000), metrics.maxDrawdownPct + '%']) row.insertCell().textContent = value;
+      for (const value of [name, metrics.tradesCount, metrics.tradesCount ? metrics.winRate.toFixed(1) + '%' : '—',
+        money.format(metrics.finalBalance - 1000), metrics.maxDrawdownPct.toFixed(2) + '%']) row.insertCell().textContent = value;
       return row;
     }));
+    select.onchange = () => renderTraining(training);
   }
-  function renderEvents(events) {
+  function renderEvents(events, count) {
     byId('noEvents').hidden = events.length > 0;
+    const waits = events.filter(({ action }) => action.includes('guardou')).length;
+    const filters = events.filter(({ decision }) => /filtro|veto/i.test(decision || '')).length;
+    byId('eventSummary').textContent = count + ' velas registradas nesta versão · ' +
+      waits + ' aguardos e ' + filters + ' filtros ou vetos nas últimas ' + events.length + ' decisões';
     byId('events').replaceChildren(...events.slice(0, 5).map((event) => {
       const item = document.createElement('li');
       const time = document.createElement('small');
@@ -122,12 +137,14 @@
       byId('decision').textContent = data.decision || 'Aguardando a primeira vela…';
       draw(data.candles);
       renderTraining(data.training);
-      renderEvents(data.liveDecisions || []);
+      renderEvents(data.liveDecisions || [], data.decisionsCount ?? 0);
       byId('empty').hidden = data.trades.length > 0;
       byId('tradeTable').hidden = data.trades.length === 0;
       byId('trades').replaceChildren(...data.trades.map((trade) => {
         const row = document.createElement('tr');
-        for (const value of [fmt(trade.time), trade.exitReason, money.format(trade.exitPrice), money.format(trade.pnlUsd)]) {
+        for (const value of [fmt(trade.entryTime) + ' · ' + money.format(trade.entryPrice),
+          fmt(trade.time) + ' · ' + money.format(trade.exitPrice), trade.exitReason,
+          trade.fees == null ? '—' : money.format(trade.fees), money.format(trade.pnlUsd), trade.entryStateKey || '—']) {
           row.insertCell().textContent = value;
         }
         return row;

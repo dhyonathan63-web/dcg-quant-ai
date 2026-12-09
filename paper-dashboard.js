@@ -10,12 +10,14 @@ export function startPaperDashboard(port, getState) {
     if (req.url === '/api/status') {
       const state = getState();
       const position = state.position && { entryPrice: state.position.entryPrice, cost: state.position.cost };
-      const trades = state.trades.slice(0, 20).map(({ time, exitReason, pnlUsd, exitPrice }) => ({
-        time, exitReason, pnlUsd, exitPrice,
+      const trades = state.trades.slice(0, 20).map(({ time, entryTime, exitReason, pnlUsd, entryPrice, exitPrice, entryStateKey, fees }) => ({
+        time, entryTime, exitReason, pnlUsd, entryPrice, exitPrice, entryStateKey, fees,
       }));
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       return res.end(JSON.stringify({
-        position, trades, learned: state.brain.totalTrades - (state.training?.adopted ? state.training.trainedTrades : 0),
+        position, trades, learned: state.brain.totalTrades - (state.training?.historicalSamplesInMemory ??
+          (state.training?.adopted ? state.training.trainedTrades : 0)),
+        decisionsCount: state.decisionsCount ?? 0,
         training: state.training, liveDecisions: state.liveDecisions || [],
         decision: state.lastDecision,
         lastCandle: state.lastCandle, checkedAt: state.checkedAt, candles: state.chart || [],
