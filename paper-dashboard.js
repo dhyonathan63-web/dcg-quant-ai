@@ -1,0 +1,28 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+
+export function startPaperDashboard(port, getState) {
+  const html = readFile(new URL('./paper-dashboard.html', import.meta.url), 'utf8');
+  const server = createServer(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (req.method !== 'GET') return res.writeHead(405).end();
+    if (req.url === '/api/status') {
+      const state = getState();
+      const position = state.position && { entryPrice: state.position.entryPrice, cost: state.position.cost };
+      const trades = state.trades.slice(0, 20).map(({ time, exitReason, pnlUsd, exitPrice }) => ({
+        time, exitReason, pnlUsd, exitPrice,
+      }));
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      return res.end(JSON.stringify({
+        position, trades, learned: state.brain.totalTrades, decision: state.lastDecision,
+        lastCandle: state.lastCandle, checkedAt: state.checkedAt, candles: state.chart || [],
+        netPnl: state.paperPnl ?? state.trades.reduce((sum, trade) => sum + trade.pnlUsd, 0),
+      }));
+    }
+    if (req.url !== '/') return res.writeHead(404).end();
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.end(await html);
+  });
+  server.listen(port, '0.0.0.0', () => console.log(`Dashboard de simulação na porta ${port}`));
+}

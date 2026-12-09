@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DCG Quant AI · Operação</title>
+<style>
+  :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#090f19;color:#ecf2fa}
+  *{box-sizing:border-box}body{max-width:1150px;margin:auto;padding:36px 20px}
+  header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+  h1{font-size:clamp(28px,5vw,46px);margin:5px 0}h2{font-size:17px;margin:0 0 12px}
+  p{margin:0}small,.muted{color:#a7b7cb}.accent{color:#57e2c4}.warn{color:#ffd58b}
+  .badge{padding:9px 13px;border:1px solid #294656;border-radius:20px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+  article,section{background:#111d2b;border:1px solid #263548;border-radius:15px;padding:18px}
+  article p{margin-top:8px;font-size:23px;font-weight:650;font-variant-numeric:tabular-nums}
+  section{margin-top:14px}.chart{display:block;width:100%;height:220px;margin-top:18px;background:#0d1623;border-radius:10px}
+  .chart path{stroke:#57e2c4;stroke-width:2;fill:none;vector-effect:non-scaling-stroke}
+  .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}
+  th,td{text-align:left;padding:9px;border-bottom:1px solid #263548}th{color:#a7b7cb;font-weight:500}
+</style>
+<header>
+  <div><small class="accent">DCG QUANT AI</small><h1>Painel de operação</h1><p class="muted">Kraken · BTC/USD · Velas de 15 minutos · Simulação</p></div>
+  <p id="status" class="badge" role="status">Conectando…</p>
+</header>
+<div class="grid">
+  <article><small>Posição simulada</small><p id="position">—</p></article>
+  <article><small>Operações aprendidas</small><p id="learned">—</p></article>
+  <article><small>Resultado acumulado</small><p id="pnl">—</p></article>
+  <article><small>Última vela analisada</small><p id="candle">—</p></article>
+</div>
+<section>
+  <h2>Última decisão</h2>
+  <p id="decision">Aguardando a primeira vela…</p>
+  <svg class="chart" viewBox="0 0 600 180" preserveAspectRatio="none" role="img" aria-label="Histórico de preços de fechamento"><path id="line"></path></svg>
+  <small id="price">Sem preço registrado</small>
+</section>
+<section>
+  <h2>Últimas operações encerradas</h2>
+  <p id="empty" class="muted">Nenhuma operação encerrada.</p>
+  <div class="table-wrap">
+    <table id="tradeTable" hidden><thead><tr><th>Fechamento</th><th>Motivo</th><th>Preço</th><th>Resultado</th></tr></thead><tbody id="trades"></tbody></table>
+  </div>
+</section>
+<script>
+  const byId = (id) => document.getElementById(id);
+  const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
+  const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
+  const fmt = (time) => time ? date.format(time) : '—';
+  function draw(candles) {
+    const prices = candles.map((candle) => candle.close);
+    if (!prices.length) return;
+    const low = Math.min(...prices);
+    const range = Math.max(Math.max(...prices) - low, 1);
+    byId('line').setAttribute('d', prices.map((price, i) =>
+      (i ? 'L' : 'M') + (10 + 580 * i / Math.max(1, prices.length - 1)) + ' ' + (170 - 160 * (price - low) / range)
+    ).join(' '));
+    byId('price').textContent = 'Último fechamento · ' + money.format(prices.at(-1));
+  }
+  async function refresh() {
+    try {
+      const res = await fetch('/api/status', { signal: AbortSignal.timeout(7000) });
+      if (!res.ok) throw new Error('Falha na consulta');
+      const data = await res.json();
+      const active = data.checkedAt && Date.now() - data.checkedAt < 60_000;
+      byId('status').textContent = active ? '● Dados atualizados' : '● Aguardando dados';
+      byId('status').className = 'badge ' + (active ? 'accent' : 'warn');
+      byId('position').textContent = data.position ? 'Compra · ' + money.format(data.position.entryPrice) : 'Sem posição';
+      byId('learned').textContent = data.learned;
+      byId('pnl').textContent = money.format(data.netPnl);
+      byId('candle').textContent = fmt(data.lastCandle);
+      byId('decision').textContent = data.decision || 'Aguardando a primeira vela…';
+      draw(data.candles);
+      byId('empty').hidden = data.trades.length > 0;
+      byId('tradeTable').hidden = data.trades.length === 0;
+      byId('trades').replaceChildren(...data.trades.map((trade) => {
+        const row = document.createElement('tr');
+        for (const value of [fmt(trade.time), trade.exitReason, money.format(trade.exitPrice), money.format(trade.pnlUsd)]) {
+          row.insertCell().textContent = value;
+        }
+        return row;
+      }));
+    } catch {
+      byId('status').textContent = '● Reconectando ao servidor';
+      byId('status').className = 'badge warn';
+    } finally {
+      setTimeout(refresh, 10000);
+    }
+  }
+  refresh();
+</script>
+</html>

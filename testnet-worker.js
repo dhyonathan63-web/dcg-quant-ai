@@ -3,6 +3,7 @@ import { createHmac } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createInitialBrain, decideAction, learnFromTrade } from './src/engine/rlAgent.js';
 import { calcEMASeries, extractMarketFeatures } from './src/engine/indicators.js';
+import { startPaperDashboard } from './paper-dashboard.js';
 
 const base = 'https://testnet.binance.vision';
 const symbol = 'BTCUSDT';
@@ -92,6 +93,7 @@ async function main() {
     state = { brain: createInitialBrain(), lastCandle: 0, position: null, trades: [] };
   }
   if (state.pending) throw new Error(`Ordem pendente ${state.pending.clientId}. Confira na Testnet antes de retomar.`);
+  if (paper && process.env.PORT) startPaperDashboard(Number(process.env.PORT), () => state);
   let step;
   let decimals;
   if (!paper) {
@@ -109,6 +111,10 @@ async function main() {
     try {
       const candles = await loadCandles();
       const last = candles.at(-1);
+      if (paper && last && Date.now() - last.time <= intervalMs * 2) {
+        state.checkedAt = Date.now();
+        state.chart = candles.slice(-80).map(({ time, close }) => ({ time, close }));
+      }
       if (!last || last.time <= state.lastCandle || Date.now() - last.time > intervalMs * 2) {
         await delay(15_000);
         continue;
@@ -135,6 +141,10 @@ async function main() {
           const trade = { ...position, exitPrice: quote / filled, exitReason: reason,
             pnlUsd, pnlPct: pnlUsd / position.cost, exitOrderId: order.orderId, time: last.time };
           state.brain = learnFromTrade(state.brain, trade, features);
+          if (paper) {
+            const previousPnl = state.paperPnl ?? state.trades.reduce((sum, item) => sum + item.pnlUsd, 0);
+            state.paperPnl = previousPnl + pnlUsd;
+          }
           state.trades = [trade, ...state.trades].slice(0, 200);
           state.position = null;
         }
