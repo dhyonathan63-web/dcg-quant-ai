@@ -1,0 +1,34 @@
+Mensagem para o agente do Antigravity instalar a Ômega no projeto do PC
+(ROBO DAY TRADE IA, d:/robo-daytrade-ia). Enviar como mensagem do usuário.
+
+---
+
+Instala a Ômega no projeto, como segunda robô do duelo — ela já existe,
+criada pelo Muse, e o código está na pasta omega-daytrade-ai (vou te
+passar os arquivos). Ela compete com o AlphaBot só no PC e só na
+Testnet/Paper, com as mesmas regras do duelo: mesmos pares (ETH/SOL/BNB),
+mesmo 15m, mesma banca simulada de US$ 1.000, mesmas taxas e mesmos
+limites de risco (perda diária 5%, drawdown 8%, posição máxima 35%).
+
+A Ômega é "a paciente": reversão à média, o contrário do AlphaBot.
+Ela espera o preço esticar demais da banda de Bollinger e opera o
+retorno — entrada em gancho (volta para dentro da banda + RSI em
+extremo + volume + macro 4h), com Q-learning tabular que veta
+entradas e ajusta os limiares de RSI com a experiência. Servidor
+próprio em Node na porta 3100, endpoints /api/status, /api/scoreboard,
+/api/decisions e /api/qtable. Não tem código de ordem real: só papel.
+
+Importante, seja honesto no placar: o backtest dela (11/07 a 08/12,
+14.483 velas por par) deu teste travado +US$ 7,65 (PF 2,01), mas
+walk-forward fora-da-amostra −US$ 4,16 (PF 0,74) — sem edge comprovado
+ainda. Ela entra na arena ao vivo em observação, e o placar ao vivo
+é que vai dizer se ela presta. Não inventa número dela: enquanto
+não houver operação ao vivo, o placar dela é zero.
+
+Passos: 1) copia a pasta omega-daytrade-ai para dentro do projeto;
+2) roda `node server.js` (sem npm install, não tem dependências) e
+confere http://localhost:3100/api/status; 3) roda `npm run backtest`
+para confirmar os números; 4) deixa os dois servidores rodando
+(AlphaBot na 3001, Ômega na 3100) e reporta os dois placares aqui
+na conversa, para a sala mostrar o duelo. Nada de conta real para
+nenhum dos dois.

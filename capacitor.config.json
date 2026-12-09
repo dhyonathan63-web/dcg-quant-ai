@@ -1,0 +1,22 @@
+{
+  "appId": "com.alphabot.daytradeia",
+  "appName": "AlphaBot DayTrade IA",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": true
+  },
+  "server": {
+    "url": "https://dhyonathan63-web.github.io/alphabot-daytrade-ia/",
+    "cleartext": true,
+    "allowNavigation": [
+      "dhyonathan63-web.github.io",
+      "192.168.24.66",
+      "100.91.15.47",
+      "*.binance.com",
+      "*.binance.vision",
+      "api.groq.com",
+      "wa.me",
+      "api.telegram.org"
+    ]
+  }
+}
