@@ -497,10 +497,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && req.url === '/api/broker/connect') {
       const body = await readBody(req);
       const requestedEnv = body.environment === 'LIVE' ? 'LIVE' : 'TESTNET';
-      if (requestedEnv === 'LIVE' && body.confirmLivePhrase !== 'CONFIRMAR CONTA REAL') {
+      if (requestedEnv === 'LIVE') {
         return reply(403, {
           ok: false,
-          error: 'Modo LIVE travado por segurança. Digite exatamente "CONFIRMAR CONTA REAL" para desbloquear.',
+          error: 'Este bridge aceita somente Binance Spot Testnet.',
         });
       }
       brokerConfig = {
@@ -1393,6 +1393,7 @@ Escreva UMA única regra curta, prática e acionável em português (máximo 18 
 // Server-side 10s Position Watchdog: protects Stop Loss / Break-Even / Take Profit even if browser tab closes
 setInterval(async () => {
   if (watchdogBusy || !activeServerPosition || !activeServerPosition.symbol || !activeServerPosition.entryPrice) return;
+  if (brokerConfig.connected || activeServerPosition.brokerOrderId) return;
   watchdogBusy = true;
   try {
     const pos = activeServerPosition;
@@ -1519,6 +1520,6 @@ setInterval(() => {
   triggerAutoEvolution('scheduled');
 }, AUTO_EVO_INTERVAL_MS);
 
-server.listen(PORT, () => {
+server.listen(PORT, '127.0.0.1', () => {
   console.log(`DCG Quant AI Broker Bridge rodando em http://localhost:${PORT} (Auto-Evolução ativa: a cada 6h, Paper/Testnet ONLY)`);
 });

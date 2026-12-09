@@ -143,7 +143,7 @@ export default function App() {
   const orderLockRef = useRef(false);
 
   // Broker (Binance Testnet / Live) state
-  const [showBrokerPanel, setShowBrokerPanel] = useState(false);
+  const [showBrokerPanel, setShowBrokerPanel] = useState(true);
   const [brokerEnv, setBrokerEnv] = useState('TESTNET');
   const [confirmLivePhrase, setConfirmLivePhrase] = useState('');
   const [brokerKey, setBrokerKey] = useState('');
@@ -152,7 +152,8 @@ export default function App() {
   const [brokerBalances, setBrokerBalances] = useState([]);
   const [brokerLoading, setBrokerLoading] = useState(false);
   const [brokerError, setBrokerError] = useState('');
-  const [executeOnBroker, setExecuteOnBroker] = useState(true);
+  const [executeOnBroker, setExecuteOnBroker] = useState(false);
+  const closingBrokerRef = useRef(false);
 
   // Supervisor IA (Meta Llama 3.3 + WhatsApp + Telegram) & Walk-Forward state
   const [blindMetrics, setBlindMetrics] = useState(null);
@@ -256,10 +257,33 @@ export default function App() {
   ]);
 
   // Close an open position and trigger AI learning
-  const closeCurrentPosition = useCallback((exitPrice, exitReason, currentFeatures, candleTimeLabel) => {
+  const closeCurrentPosition = useCallback(async (exitPrice, exitReason, currentFeatures, candleTimeLabel) => {
     const s = stateRef.current;
     const pos = s.openPosition;
-    if (!pos) return;
+    if (!pos || closingBrokerRef.current) return;
+    let brokerOrderId;
+    if (pos.brokerOrderId) {
+      if (!s.brokerConnected || !(pos.brokerQty > 0)) return;
+      closingBrokerRef.current = true;
+      try {
+        const response = await fetch(apiUrl('/api/broker/order'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ symbol: pos.symbol || symbol, side: 'SELL', quantity: pos.brokerQty, price: exitPrice, isClosing: true }),
+        });
+        const order = await response.json();
+        if (!response.ok || !order.ok || order.status !== 'FILLED' || !(order.avgPrice > 0)) {
+          throw new Error(order.error || 'Execução da saída não confirmada');
+        }
+        brokerOrderId = order.orderId;
+        exitPrice = order.avgPrice;
+      } catch (err) {
+        setBrokerError(`Saída Testnet pendente. Confira a ordem na Binance antes de reiniciar. ${err.message}`);
+        return;
+      }
+    } else if (s.brokerConnected && s.executeOnBroker) {
+      return;
+    }
 
     const rawPnlPct =
       pos.side === 'LONG'
@@ -283,36 +307,16 @@ export default function App() {
       entryVector: pos.entryVector,
       entrySignals: pos.entrySignals,
       exitReason,
+      brokerOrderId,
       entryTime: pos.entryTime,
       time: candleTimeLabel || new Date().toLocaleTimeString('pt-BR'),
     };
 
     const updatedBrain = learnFromTrade(s.brain, closedTrade, currentFeatures);
 
-    // If position was opened on Binance Spot Broker, close it on the broker too (LONG -> SELL, SHORT -> BUY back)
-    if (s.brokerConnected && s.executeOnBroker && (pos.brokerQty > 0 || pos.side === 'SHORT')) {
-      const closePayload =
-        pos.side === 'LONG'
-          ? { symbol: pos.symbol || symbol, side: 'SELL', quantity: pos.brokerQty, price: exitPrice, isClosing: true }
-          : { symbol: pos.symbol || symbol, side: 'BUY', quoteOrderQty: pos.notional, isClosing: true };
-
-      fetch(apiUrl('/api/broker/order'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(closePayload),
-      })
-        .then((r) => r.json())
-        .then((res) => {
-          if (res.ok) {
-            setTrades((prev) =>
-              prev.map((t) => (t.id === closedTrade.id ? { ...t, brokerOrderId: res.orderId } : t))
-            );
-            refreshBrokerBalances();
-          }
-        })
-        .catch(() => {});
-    }
-
+    stateRef.current = { ...stateRef.current, openPosition: null };
+    closingBrokerRef.current = false;
+    if (brokerOrderId) refreshBrokerBalances();
     setBalance(newBalance);
     setOpenPosition(null);
     orderLockRef.current = false;
@@ -324,7 +328,7 @@ export default function App() {
     ]);
 
     const latestExp = updatedBrain.neuralNet?.replayBuffer?.slice(-1) || [];
-    syncMemoryToDisk(updatedBrain, [{ ...closedTrade, source: 'AO VIVO' }], latestExp);
+    syncMemoryToDisk(updatedBrain, [{ ...closedTrade, source: brokerOrderId ? 'TESTNET' : 'SIMULAÇÃO' }], latestExp);
 
     // IA v4.0 Post-Mortem: 120B writes a permanent lesson to D:\...\data\memory_rules.json
     fetch(apiUrl('/api/ai/postmortem'), {
@@ -393,7 +397,7 @@ export default function App() {
       const tp = pos.tpPct || (s.takeProfitPct / 100);
 
       // IA v4.1: 50% Partial Profit Taking at +55% of TP (locks real profit on Binance & moves stop to Break-Even!)
-      if (!pos.partialTaken && rawPnlPct >= tp * 0.55) {
+      if (!pos.brokerOrderId && !(s.brokerConnected && s.executeOnBroker) && !pos.partialTaken && rawPnlPct >= tp * 0.55) {
         const halfNotional = Number((pos.notional * 0.5).toFixed(2));
         const halfQty = pos.brokerQty > 0 ? Number((pos.brokerQty * 0.5).toFixed(5)) : 0;
         const partialNetPct = rawPnlPct - FEE_PER_SIDE * 2;
@@ -602,6 +606,7 @@ export default function App() {
                             entryPrice: res.avgPrice || prev.entryPrice,
                             brokerOrderId: res.orderId,
                             brokerQty: res.executedQty,
+                            notional: res.cummulativeQuoteQty || prev.notional,
                           }
                         : null
                     );
@@ -1089,6 +1094,7 @@ export default function App() {
                             entryPrice: res.avgPrice || prev.entryPrice,
                             brokerOrderId: res.orderId,
                             brokerQty: res.executedQty,
+                            notional: res.cummulativeQuoteQty || prev.notional,
                           }
                         : null
                     );
@@ -1777,7 +1783,7 @@ export default function App() {
               <div>
                 <h3 className="font-bold text-white text-base flex items-center gap-2">
                   <KeyRound className="w-4 h-4 text-amber-400" />
-                  Treinar e Operar na Corretora (Binance Spot Testnet / Real)
+                  Estação Binance Spot Testnet
                 </h3>
                 <p className="text-xs text-slate-400 mt-1">
                   Conecte suas chaves da <strong>Binance Testnet</strong> para o robô enviar ordens reais no ambiente de testes da corretora (sem risco financeiro).{' '}
@@ -1811,7 +1817,6 @@ export default function App() {
                     className="w-full bg-slate-950 border border-slate-700 text-white text-xs font-bold px-3 py-2.5 rounded-xl focus:outline-none focus:border-amber-400"
                   >
                     <option value="TESTNET">Binance Testnet (Sem Risco)</option>
-                    <option value="LIVE">Binance Real (Produção)</option>
                   </select>
                 </div>
                 <div>
@@ -1881,7 +1886,7 @@ export default function App() {
                       onChange={(e) => setExecuteOnBroker(e.target.checked)}
                       className="accent-amber-500 w-4 h-4"
                     />
-                    <span className="text-amber-300 font-bold">Enviar ordens MARKET na corretora</span>
+                    <span className="text-teal-300 font-bold">Ativar ordens simuladas na Testnet</span>
                   </label>
                 </div>
               </div>
