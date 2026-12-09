@@ -52,6 +52,9 @@
   tbody tr:hover{background:#192a39}
   .split{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
   .headline{font-size:27px;font-weight:750;margin:5px 0}
+  .learning-pulse{border-left:3px solid var(--mint);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+  .learning-pulse h2{margin:0 0 4px}
+  .learning-pulse a{color:var(--mint)}
   .events{margin:7px 0 0;padding:0;list-style:none}
   .events li{padding:9px 0 9px 13px;border-left:2px solid #315546;margin-top:9px}
   .events strong,.events span{display:block}.events span{color:var(--muted);font-size:.82rem;overflow-wrap:anywhere}
@@ -74,6 +77,10 @@
   <article><small>Resultado acumulado</small><p id="pnl">—</p></article>
   <article><small>Última vela analisada</small><p id="candle">—</p></article>
 </div>
+<section class="learning-pulse" aria-label="Progresso do aprendizado">
+  <div><h2>Aprendizado por vela</h2><p id="candleTrainingHeadline" class="muted">Aguardando as primeiras amostras…</p></div>
+  <a href="#pesquisa">Ver resultados do treino</a>
+</section>
 <div class="market-grid" id="mercado">
   <section>
     <div class="panel-head">
@@ -123,6 +130,10 @@
 </section>
 </div>
 <section id="pesquisa">
+  <h2>Aprendizado por vela</h2>
+  <p class="muted">A cada vela fechada, o modelo estima se uma compra simulada teria ganho líquido após quatro velas. Depois que a hora passa, ele compara a previsão com o resultado e atualiza a memória de pesquisa.</p>
+  <p class="headline accent" id="candleTrainingResult">—</p>
+  <p id="candleTrainingMeta" class="muted"></p>
   <div class="panel-head"><h2>Treino contínuo</h2><small>64 velas de treino + 32 de teste por rodada</small></div>
   <p id="researchStatus" class="muted">Aguardando a primeira rodada.</p>
   <div class="table-wrap">
@@ -197,6 +208,17 @@
       return row;
     }));
   }
+  function renderCandleTraining(training) {
+    if (!training) return;
+    const count = training.historical + training.live;
+    byId('candleTrainingHeadline').textContent = count + ' amostras aprendidas · ' +
+      training.pending + ' previsões aguardando resultado';
+    byId('candleTrainingResult').textContent = training.live + ' previsões avaliadas ao vivo';
+    const score = training.live ? ' · Acerto: ' + training.correct + '/' + training.live +
+      ' · Referência «sem ganho»: ' + training.noGainCorrect + '/' + training.live : '';
+    byId('candleTrainingMeta').textContent = training.historical + ' amostras do histórico' + score +
+      ' · Última atualização do modelo: ' + fmt(training.lastResolved) + ' · As amostras não contam como ordens.';
+  }
   function draw(candles, trades) {
     const visible = candles.slice(-Number(byId('chartRange').value));
     const prices = visible.map((candle) => candle.close);
@@ -259,6 +281,7 @@
       renderTraining(data.training);
       renderEvents(data.liveDecisions || [], data.decisionsCount ?? 0);
       renderResearch(data.researchCycles || []);
+      renderCandleTraining(data.candleTraining);
       byId('empty').hidden = data.trades.length > 0;
       byId('tradeTable').hidden = data.trades.length === 0;
       byId('trades').replaceChildren(...data.trades.map((trade) => {

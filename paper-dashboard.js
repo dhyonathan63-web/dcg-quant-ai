@@ -13,6 +13,11 @@ export function startPaperDashboard(port, getState) {
       const trades = state.trades.slice(0, 20).map(({ time, entryTime, exitReason, pnlUsd, entryPrice, exitPrice, entryStateKey, fees }) => ({
         time, entryTime, exitReason, pnlUsd, entryPrice, exitPrice, entryStateKey, fees,
       }));
+      const learner = state.candleLearner;
+      const candleTraining = learner && {
+        historical: learner.historical, live: learner.live, correct: learner.correct,
+        noGainCorrect: learner.noGainCorrect, pending: learner.pending.length, lastResolved: learner.lastResolved,
+      };
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       return res.end(JSON.stringify({
         position, trades, learned: state.brain.totalTrades - (state.training?.historicalSamplesInMemory ??
@@ -20,6 +25,7 @@ export function startPaperDashboard(port, getState) {
         decisionsCount: state.decisionsCount ?? 0,
         training: state.training, liveDecisions: state.liveDecisions || [],
         researchCycles: state.research?.cycles || [],
+        candleTraining,
         decision: state.lastDecision,
         lastCandle: state.lastCandle, checkedAt: state.checkedAt, candles: state.chart || [],
         netPnl: state.paperPnl ?? state.trades.reduce((sum, trade) => sum + trade.pnlUsd, 0),

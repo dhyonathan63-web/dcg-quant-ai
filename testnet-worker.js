@@ -8,6 +8,7 @@ import {
   workerDecision, workerFeatures,
 } from './src/engine/paperPolicy.js';
 import { createOkxDemo } from './src/engine/okxDemo.js';
+import { advanceCandleLearner } from './src/engine/candleLearner.js';
 
 const base = 'https://testnet.binance.vision';
 const symbol = 'BTCUSDT';
@@ -159,6 +160,13 @@ async function main() {
         state.checkedAt = Date.now();
         state.chart = candles.slice(-80).map(({ time, close }) => ({ time, close }));
         state = await prepareHistoricalTraining(state, candles);
+        const candleLearner = advanceCandleLearner(candles, state.candleLearner);
+        if (candleLearner) {
+          const next = { ...state, candleLearner };
+          await save(next);
+          state = next;
+          console.log('Treino por vela', { historical: candleLearner.historical, live: candleLearner.live });
+        }
         const research = advancePaperResearch(candles, state.research);
         if (research) {
           const next = { ...state, research };
