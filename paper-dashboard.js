@@ -19,6 +19,7 @@ export function startPaperDashboard(port, getState) {
           (state.training?.adopted ? state.training.trainedTrades : 0)),
         decisionsCount: state.decisionsCount ?? 0,
         training: state.training, liveDecisions: state.liveDecisions || [],
+        researchCycles: state.research?.cycles || [],
         decision: state.lastDecision,
         lastCandle: state.lastCandle, checkedAt: state.checkedAt, candles: state.chart || [],
         netPnl: state.paperPnl ?? state.trades.reduce((sum, trade) => sum + trade.pnlUsd, 0),

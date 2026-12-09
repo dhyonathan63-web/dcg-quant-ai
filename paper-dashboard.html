@@ -122,6 +122,16 @@
   </div>
 </section>
 </div>
+<section id="pesquisa">
+  <div class="panel-head"><h2>Treino contínuo</h2><small>64 velas de treino + 32 de teste por rodada</small></div>
+  <p id="researchStatus" class="muted">Aguardando a primeira rodada.</p>
+  <div class="table-wrap">
+    <table id="researchTable" hidden>
+      <thead><tr><th>Rodada</th><th>Amostras aprendidas</th><th>Operações no teste</th><th>Acerto no teste</th><th>Resultado após treino</th><th>Resultado antes do treino</th></tr></thead>
+      <tbody id="researchRows"></tbody>
+    </table>
+  </div>
+</section>
 </main>
 <script>
   const byId = (id) => document.getElementById(id);
@@ -168,6 +178,23 @@
       reason.textContent = event.decision;
       item.append(time, action, reason);
       return item;
+    }));
+  }
+  function renderResearch(cycles) {
+    const latest = cycles[0];
+    if (!latest) return;
+    byId('researchStatus').textContent = 'Último teste concluído em ' + fmt(latest.through) +
+      ' · A memória de pesquisa fica separada do robô em operação.';
+    byId('researchTable').hidden = false;
+    byId('researchRows').replaceChildren(...cycles.map((cycle) => {
+      const row = document.createElement('tr');
+      const test = cycle.evaluation;
+      for (const value of [cycle.number, cycle.trainedTrades, test.tradesCount,
+        test.tradesCount ? test.winRate.toFixed(1) + '%' : '—',
+        money.format(test.finalBalance - 1000), money.format(cycle.reference.finalBalance - 1000)]) {
+        row.insertCell().textContent = value;
+      }
+      return row;
     }));
   }
   function draw(candles, trades) {
@@ -231,6 +258,7 @@
       draw(data.candles, data.trades);
       renderTraining(data.training);
       renderEvents(data.liveDecisions || [], data.decisionsCount ?? 0);
+      renderResearch(data.researchCycles || []);
       byId('empty').hidden = data.trades.length > 0;
       byId('tradeTable').hidden = data.trades.length === 0;
       byId('trades').replaceChildren(...data.trades.map((trade) => {

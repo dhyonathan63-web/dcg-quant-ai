@@ -98,3 +98,35 @@ export function evaluatePaperHistory(candles) {
   });
   return { windows, initialTraining, trainCandles: first };
 }
+
+export const RESEARCH_BATCH_CANDLES = 96;
+export const RESEARCH_TRAIN_CANDLES = 64;
+
+export function advancePaperResearch(candles, previous) {
+  const history = candles.slice(0, -1);
+  const nextIndex = previous
+    ? history.findIndex((candle) => candle.time > previous.lastEvaluated)
+    : history.length - RESEARCH_BATCH_CANDLES;
+  if (nextIndex < 0) return null;
+  const start = Math.max(79, nextIndex);
+  const end = start + RESEARCH_BATCH_CANDLES;
+  if (start < 79 || end > history.length) return null;
+  const split = start + RESEARCH_TRAIN_CANDLES;
+  const baseline = previous?.brain ?? createInitialBrain();
+  const fitted = replay(history, start, split, baseline, { learn: true });
+  const evaluation = replay(history, split, end, fitted.brain).metrics;
+  const reference = replay(history, split, end, baseline).metrics;
+  const cycle = {
+    number: (previous?.cycles[0]?.number ?? 0) + 1,
+    from: history[start].time,
+    testFrom: history[split].time,
+    through: history[end - 1].time,
+    trainedTrades: fitted.metrics.tradesCount,
+    evaluation, reference,
+  };
+  return {
+    brain: fitted.brain,
+    lastEvaluated: cycle.through,
+    cycles: [cycle, ...(previous?.cycles || [])].slice(0, 20),
+  };
+}

@@ -4,8 +4,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { createInitialBrain, learnFromTrade } from './src/engine/rlAgent.js';
 import { startPaperDashboard } from './paper-dashboard.js';
 import {
-  evaluatePaperHistory, paperFill, PAPER_ORDER_USD, positionFromFill, tradeFromFill, workerDecision, workerFeatures,
+  advancePaperResearch, evaluatePaperHistory, paperFill, PAPER_ORDER_USD, positionFromFill, tradeFromFill,
+  workerDecision, workerFeatures,
 } from './src/engine/paperPolicy.js';
+import { createOkxDemo } from './src/engine/okxDemo.js';
 
 const base = 'https://testnet.binance.vision';
 const symbol = 'BTCUSDT';
@@ -13,9 +15,16 @@ const intervalMs = 900_000;
 const apiKey = process.env.DCG_TESTNET_KEY;
 const secret = process.env.DCG_TESTNET_SECRET;
 const size = Number(process.env.DCG_TESTNET_ORDER_USDT);
-const paper = !apiKey && !secret;
-const mode = paper ? 'PAPER' : 'TESTNET';
-const directory = paper ? 'data/paper-worker' : 'data/testnet-worker';
+const okxRequested = process.env.DCG_BROKER === 'OKX_DEMO';
+const okxCredentials = {
+  key: process.env.DCG_OKX_DEMO_KEY,
+  secret: process.env.DCG_OKX_DEMO_SECRET,
+  passphrase: process.env.DCG_OKX_DEMO_PASSPHRASE,
+};
+const okx = okxRequested ? createOkxDemo(okxCredentials) : null;
+const paper = !okx && !apiKey && !secret;
+const mode = paper ? 'PAPER' : okx ? 'OKX_DEMO' : 'TESTNET';
+const directory = paper ? 'data/paper-worker' : okx ? 'data/okx-demo-worker' : 'data/testnet-worker';
 const statePath = `${directory}/state.json`;
 
 async function request(path, params = {}, method = 'GET', signed = false) {
@@ -40,6 +49,7 @@ async function save(state) {
 }
 
 async function loadCandles() {
+  if (okx) return okx.candles();
   if (paper) {
     const response = await fetch('https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=15', {
       signal: AbortSignal.timeout(12_000),
@@ -83,7 +93,7 @@ async function prepareHistoricalTraining(state, candles) {
 }
 
 async function fill(state, side, amount, candleTime, price) {
-  const clientId = `dcg-${side.toLowerCase()}-${candleTime}`;
+  const clientId = okx ? `dcg${side.toLowerCase()}${candleTime}` : `dcg-${side.toLowerCase()}-${candleTime}`;
   if (paper) {
     const { quantity, quote, fee } = paperFill(side, Number(amount.quoteOrderQty || amount.quantity), price);
     return {
@@ -95,6 +105,7 @@ async function fill(state, side, amount, candleTime, price) {
   }
   state.pending = { clientId, side, candleTime };
   await save(state);
+  if (okx) return okx.fill(side, amount.quoteOrderQty || amount.quantity, clientId);
   const order = await request('/api/v3/order', {
     symbol, side, type: 'MARKET', newOrderRespType: 'FULL', newClientOrderId: clientId, ...amount,
   }, 'POST', true);
@@ -105,7 +116,13 @@ async function fill(state, side, amount, candleTime, price) {
 }
 
 async function main() {
-  if (!paper && (!apiKey || !secret || !Number.isFinite(size) || size <= 0 || size > 100)) {
+  if (okx && !Object.values(okxCredentials).every(Boolean)) {
+    throw new Error('Configure as três credenciais da OKX Demo antes de ativar esse modo.');
+  }
+  if (!paper && (!Number.isFinite(size) || size <= 0 || size > 100)) {
+    throw new Error('Configure DCG_TESTNET_ORDER_USDT com um valor positivo de até 100.');
+  }
+  if (!paper && !okx && (!apiKey || !secret)) {
     throw new Error('Configure DCG_TESTNET_KEY, DCG_TESTNET_SECRET e DCG_TESTNET_ORDER_USDT (até 100 USDT).');
   }
   await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -120,7 +137,10 @@ async function main() {
   if (paper && process.env.PORT) startPaperDashboard(Number(process.env.PORT), () => state);
   let step;
   let decimals;
-  if (!paper) {
+  if (okx) {
+    step = await okx.verify();
+    decimals = Math.max(0, Math.ceil(-Math.log10(step)));
+  } else if (!paper) {
     await request('/api/v3/account', {}, 'GET', true);
     const info = await request('/api/v3/exchangeInfo', { symbol });
     const filters = info.symbols[0].filters;
@@ -129,7 +149,7 @@ async function main() {
     step = Math.max(Number(marketLot?.stepSize ?? 0), Number(lot.stepSize));
     decimals = Math.max(0, Math.ceil(-Math.log10(step)));
   }
-  console.log(`DCG Quant AI | ${mode} | ${paper ? 'Kraken BTC/USD' : 'Binance Testnet BTC/USDT'} 15m | memória: ${statePath}`);
+  console.log(`DCG Quant AI | ${mode} | ${paper ? 'Kraken BTC/USD' : okx ? 'OKX Demo BTC/USDT' : 'Binance Testnet BTC/USDT'} 15m | memória: ${statePath}`);
 
   while (true) {
     try {
@@ -139,6 +159,13 @@ async function main() {
         state.checkedAt = Date.now();
         state.chart = candles.slice(-80).map(({ time, close }) => ({ time, close }));
         state = await prepareHistoricalTraining(state, candles);
+        const research = advancePaperResearch(candles, state.research);
+        if (research) {
+          const next = { ...state, research };
+          await save(next);
+          state = next;
+          console.log('Rodada de pesquisa simulada', JSON.stringify(research.cycles[0]));
+        }
       }
       if (!last || last.time <= state.lastCandle || Date.now() - last.time > intervalMs * 2) {
         await delay(15_000);
