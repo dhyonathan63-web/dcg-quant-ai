@@ -11,7 +11,7 @@ function featuresAt(candles, index) {
   return vector?.every(Number.isFinite) ? [1, ...vector] : null;
 }
 
-export function advanceCandleLearner(candles, previous) {
+export function advanceCandleLearner(candles, previous, observedAt = Date.now()) {
   const start = previous
     ? candles.findIndex((candle) => candle.time > previous.lastProcessed)
     : Math.max(79, candles.length - WARMUP);
@@ -21,6 +21,8 @@ export function advanceCandleLearner(candles, previous) {
   };
   next.recentLive = [...(next.recentLive || [])];
   next.missing = next.missing || 0;
+  next.catchUp = next.catchUp || 0;
+  next.initial = next.initial || 0;
   for (let index = start; index < candles.length; index++) {
     const candle = candles[index];
     for (const forecast of next.pending) {
@@ -35,7 +37,9 @@ export function advanceCandleLearner(candles, previous) {
       const label = Number(netReturn > 0);
       const error = label - forecast.score;
       next.weights = next.weights.map((weight, i) => weight + RATE * error * forecast.vector[i]);
-      if (forecast.historical) next.historical++;
+      if (forecast.origin === 'catch-up') next.catchUp++;
+      else if (forecast.origin === 'initial') next.initial++;
+      else if (forecast.historical) next.historical++;
       else {
         const correct = Number(forecast.score > 0.5) === label;
         next.live++;
@@ -55,9 +59,13 @@ export function advanceCandleLearner(candles, previous) {
     if (vector) {
       const logit = next.weights.reduce((sum, weight, i) => sum + weight * vector[i], 0);
       const score = 1 / (1 + Math.exp(-logit));
+      const fresh = index === candles.length - 1 &&
+        observedAt >= candle.time + CANDLE_INTERVAL_MS &&
+        observedAt < candle.time + 2 * CANDLE_INTERVAL_MS;
+      const origin = fresh ? 'live' : previous ? 'catch-up' : 'initial';
       next.pending.push({
         due: candle.time + HORIZON * CANDLE_INTERVAL_MS, price: candle.close, score, vector,
-        historical: index < candles.length - 1,
+        origin, historical: origin !== 'live',
       });
     }
     next.lastProcessed = candle.time;
