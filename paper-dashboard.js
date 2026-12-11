@@ -16,14 +16,14 @@ export function startPaperDashboard(port, getState) {
       }));
       const learner = state.candleLearner;
       const candleTraining = learner && {
-        historical: learner.historical, live: learner.live, correct: learner.correct,
+        historical: learner.historical, initial: learner.initial || 0, catchUp: learner.catchUp || 0, live: learner.live, correct: learner.correct,
         noGainCorrect: learner.noGainCorrect, pending: learner.pending.length,
         lastResolved: learner.lastResolved ? learner.lastResolved + CANDLE_INTERVAL_MS : null,
         recentLive: (learner.recentLive || []).map(({ predictedAt, evaluatedAt, ...evaluation }) => ({
           ...evaluation, predictedAt: predictedAt + CANDLE_INTERVAL_MS, evaluatedAt: evaluatedAt + CANDLE_INTERVAL_MS,
         })),
-        scheduled: learner.pending.map(({ due, historical, score }) => ({
-          closeAt: due + CANDLE_INTERVAL_MS, historical, predictedGain: score > 0.5,
+        scheduled: learner.pending.map(({ due, origin, historical, score }) => ({
+          closeAt: due + CANDLE_INTERVAL_MS, origin, historical, predictedGain: score > 0.5,
         })),
         missing: learner.missing || 0,
       };
