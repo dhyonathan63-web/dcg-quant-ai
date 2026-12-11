@@ -233,13 +233,14 @@
   }
   function renderCandleTraining(training) {
     if (!training) return;
-    const count = training.historical + training.live;
+    const count = training.historical + training.initial + training.catchUp + training.live;
     byId('candleTrainingHeadline').textContent = count + ' amostras aprendidas · ' +
       training.pending + ' previsões aguardando resultado';
     byId('candleTrainingResult').textContent = training.live + ' previsões avaliadas ao vivo';
     const score = training.live ? ' · Modelo: ' + pct(training.correct / training.live) + ' (' + training.correct + '/' + training.live +
       ') · Referência «sem ganho»: ' + pct(training.noGainCorrect / training.live) + ' (' + training.noGainCorrect + '/' + training.live + ')' : '';
-    byId('candleTrainingMeta').textContent = training.historical + ' amostras do histórico' + score +
+    byId('candleTrainingMeta').textContent = training.initial + ' do treino inicial · ' + training.catchUp + ' do replay após atraso · ' +
+      training.historical + ' do histórico anterior (origem não separada)' + score +
       ' · Última atualização: ' + fmt(training.lastResolved) +
       ' · Avaliações sem dados: ' + (training.missing || 0) + ' · As amostras não contam como ordens.';
     const queue = training.scheduled || [];
@@ -247,7 +248,7 @@
     byId('forecastDetail').hidden = false;
     const outcome = (gain) => gain ? 'Ganho líquido' : 'Sem ganho líquido';
     byId('forecastQueue').replaceChildren(...queue.map((forecast) => tableRow([
-      fmt(forecast.closeAt), outcome(forecast.predictedGain), forecast.historical ? 'Histórico' : 'Ao vivo',
+      fmt(forecast.closeAt), outcome(forecast.predictedGain), ({ initial: 'Treino inicial', 'catch-up': 'Replay após atraso', live: 'Ao vivo' })[forecast.origin] || (forecast.historical ? 'Histórico anterior' : 'Ao vivo'),
     ])));
     const next = queue[0];
     byId('forecastNext').textContent = next ? (next.closeAt > Date.now()
